@@ -1,8 +1,30 @@
 # Heart Failure Prediction
 
-Klasifikasi risiko penyakit jantung menggunakan dataset klinis **Heart Failure Prediction** (918 baris, 12 kolom). Proyek membandingkan enam model baseline dengan empat model perluasan, lalu mengevaluasi performa pada data uji yang sama.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-F7931E?logo=scikitlearn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-2.0%2B-006600)
+![LightGBM](https://img.shields.io/badge/LightGBM-4.0%2B-02569B)
+![Status](https://img.shields.io/badge/status-selesai-brightgreen)
 
-> Repository ini berisi **kode analisis saja**. Dataset dan laporan tidak disertakan.
+Klasifikasi risiko penyakit jantung dari 11 fitur klinis menggunakan dataset **Heart Failure Prediction** (918 pasien). Proyek membandingkan **6 model baseline** dengan **4 model perluasan** pada split data yang identik, dengan **recall** sebagai metrik utama karena pasien sakit yang terlewat (*false negative*) lebih berisiko daripada alarm palsu.
+
+> **Recall tertinggi:** Random Forest — 0.931  
+> **ROC-AUC tertinggi:** XGBoost — 0.951
+
+Repository ini berisi **kode analisis saja**. Dataset dan laporan tidak disertakan.
+
+## Daftar Isi
+
+- [Dataset](#dataset)
+- [Metodologi](#metodologi)
+- [Hasil](#hasil)
+- [Struktur Repository](#struktur-repository)
+- [Instalasi](#instalasi)
+- [Menjalankan Pipeline](#menjalankan-pipeline)
+- [Output](#output)
+- [Limitasi](#limitasi)
+- [Teknologi](#teknologi)
+- [Author](#author)
 
 ## Dataset
 
@@ -11,6 +33,19 @@ Dataset tidak di-upload ke repository. Unduh dari Kaggle:
 **Heart Failure Prediction Dataset** — https://www.kaggle.com/datasets/fedesoriano/heart-failure-prediction
 
 Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
+
+**Ringkasan data**
+
+| Item | Nilai |
+|---|---|
+| Jumlah baris | 918 |
+| Jumlah kolom | 12 (11 fitur + 1 target) |
+| Kelas positif (`HeartDisease=1`) | 508 (55.3%) |
+| Kelas negatif (`HeartDisease=0`) | 410 (44.7%) |
+| Missing value eksplisit | 0 |
+| Duplikat | 0 |
+
+**Deskripsi kolom**
 
 | Kolom | Tipe | Keterangan |
 |---|---|---|
@@ -27,20 +62,38 @@ Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
 | `ST_Slope` | kategorik | `Up`, `Flat`, `Down` |
 | `HeartDisease` | target | 1 = penyakit jantung, 0 = tidak |
 
-## Alur Pipeline
+## Metodologi
 
-1. **Data preparation** (`data_preparation.py`)
-   - Nilai `0` pada `RestingBP` dan `Cholesterol` dianggap tidak valid, diubah menjadi `NaN`.
-   - Imputasi median **per kelas target** agar distribusi tiap kelas tetap terjaga.
-   - Encoding: `Sex` dan `ExerciseAngina` menjadi biner; `ChestPainType`, `RestingECG`, `ST_Slope` one-hot.
-   - Scaling lima fitur numerik kontinu dengan `RobustScaler` (tahan terhadap outlier).
-   - Split 80:20 **stratified**, `random_state=42`.
-2. **Modeling baseline** (`modeling.py`) — Logistic Regression, KNN, SVM RBF, Decision Tree, Random Forest, HistGradientBoosting. Evaluasi 5-fold stratified cross-validation + test set.
-3. **Model perluasan** (`riset_model.py`) — XGBoost, LightGBM, MLP, AdaBoost pada split yang identik.
+```mermaid
+flowchart TD
+    A[heart.csv<br/>918 x 12] --> B[Data preparation]
+    B --> C[Split 80:20 stratified<br/>random_state=42]
+    C --> D[6 model baseline]
+    C --> E[4 model perluasan]
+    D --> F[Evaluasi data uji<br/>n=184]
+    E --> F
+    F --> G[Tabel hasil + gambar]
+```
+
+### 1. Data preparation — `data_preparation.py`
+
+- Nilai `0` pada `RestingBP` (1 baris) dan `Cholesterol` (172 baris) dianggap tidak valid, diubah menjadi `NaN`.
+- Imputasi dengan **median per kelas target** agar distribusi tiap kelas tetap terjaga.
+- Encoding: `Sex` dan `ExerciseAngina` menjadi biner; `ChestPainType`, `RestingECG`, `ST_Slope` one-hot.
+- Scaling lima fitur numerik kontinu (`Age`, `RestingBP`, `Cholesterol`, `MaxHR`, `Oldpeak`) dengan `RobustScaler`, yang lebih tahan outlier daripada `StandardScaler`.
+- Split 80:20 **stratified** → 734 data latih, 184 data uji, proporsi kelas terjaga.
+
+### 2. Model baseline — `modeling.py`
+
+Logistic Regression, KNN, SVM RBF, Decision Tree, Random Forest, dan HistGradientBoosting. Setiap model dievaluasi dengan **5-fold stratified cross-validation** pada data latih, lalu diuji sekali pada data uji.
+
+### 3. Model perluasan — `riset_model.py`
+
+XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehingga perbandingan adil.
 
 ## Hasil
 
-### Model baseline (test set, n = 184)
+### Model baseline (data uji, n = 184)
 
 | Model | Accuracy | Recall | F1 | ROC-AUC |
 |---|---:|---:|---:|---:|
@@ -51,7 +104,7 @@ Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
 | KNN | 0.864 | 0.863 | 0.876 | 0.933 |
 | DecisionTree | 0.793 | 0.784 | 0.808 | 0.808 |
 
-### Model perluasan (test set, n = 184)
+### Model perluasan (data uji, n = 184)
 
 | Model | Accuracy | Recall | F1 | ROC-AUC |
 |---|---:|---:|---:|---:|
@@ -60,34 +113,28 @@ Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
 | LightGBM | 0.886 | 0.902 | 0.898 | 0.941 |
 | MLP | 0.864 | 0.912 | 0.882 | 0.940 |
 
-**Temuan utama:** Random Forest memberi recall tertinggi di kelompok baseline (0.931), sedangkan XGBoost memberi ROC-AUC tertinggi secara keseluruhan (0.951). Recall diprioritaskan karena kasus penyakit jantung yang lolos (false negative) lebih berisiko daripada alarm palsu.
+**Interpretasi**
+
+- **Random Forest** menangkap 95 dari 102 pasien sakit (recall 0.931), dengan 7 *false negative* dan 10 *false positive*.
+- **XGBoost** memberi ranking probabilitas terbaik (AUC 0.951), tetapi recall sedikit lebih rendah (0.912; 9 *false negative*, 8 *false positive*).
+- Jika tujuan utama adalah skrining awal dan meminimalkan kasus terlewat, Random Forest lebih tepat. Jika diperlukan probabilitas yang lebih terkalibrasi untuk ambang batas fleksibel, XGBoost lebih kuat.
+- Fitur paling berpengaruh pada Random Forest: `ST_Slope_Up`, `ST_Slope_Flat`, `ChestPainType_ASY`, `Oldpeak`, dan `MaxHR`.
 
 ## Struktur Repository
 
 ```
 .
-├── data_preparation.py       # Imputasi, encoding, scaling, split
-├── modeling.py               # 6 model baseline + evaluasi + gambar
-├── riset_model.py            # 4 model perluasan + evaluasi + gambar
+├── data_preparation.py   # Imputasi, encoding, scaling, split
+├── modeling.py           # 6 model baseline + evaluasi + gambar
+├── riset_model.py        # 4 model perluasan + evaluasi + gambar
 ├── requirements.txt
+├── .gitignore
 └── README.md
 ```
 
-Output yang dihasilkan saat pipeline dijalankan:
+## Instalasi
 
-```
-heart_cleaned.csv               # setelah imputasi, sebelum encoding
-heart_prepared.csv              # siap modeling (encoded + scaled)
-X_train.csv, X_test.csv         # fitur split
-y_train.csv, y_test.csv         # target split
-ringkasan_data_preparation.txt  # ringkasan tahap persiapan
-tabel_perbandingan_model.csv    # hasil 6 model baseline
-tabel_riset_model.csv           # hasil 4 model perluasan
-feature_importance_rf.csv       # importance Random Forest
-03_Gambar/*.png                 # kurva ROC, confusion matrix, importance
-```
-
-## Cara Menjalankan
+Prasyarat: Python 3.10+ dan `heart.csv` dari Kaggle.
 
 ```bash
 git clone https://github.com/Ribersa/HEART-FAILURE-PREDICTION.git
@@ -102,7 +149,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Unduh `heart.csv` dari Kaggle dan letakkan di root repository, lalu jalankan berurutan dari root:
+## Menjalankan Pipeline
+
+Jalankan berurutan dari root repository:
 
 ```bash
 python data_preparation.py
@@ -110,14 +159,42 @@ python modeling.py
 python riset_model.py
 ```
 
+`modeling.py` harus selesai sebelum `riset_model.py` karena skrip kedua memakai `tabel_perbandingan_model.csv` untuk grafik perbandingan recall.
+
+## Output
+
+| File | Isi |
+|---|---|
+| `heart_cleaned.csv` | Data setelah imputasi, sebelum encoding (mudah dibaca) |
+| `heart_prepared.csv` | Data siap modeling (encoded + scaled) |
+| `X_train.csv`, `X_test.csv` | Fitur data latih dan uji |
+| `y_train.csv`, `y_test.csv` | Target data latih dan uji |
+| `ringkasan_data_preparation.txt` | Ringkasan tahap persiapan |
+| `tabel_perbandingan_model.csv` | Metrik 6 model baseline |
+| `feature_importance_rf.csv` | Feature importance Random Forest |
+| `bab4_roc.png` | Kurva ROC seluruh model baseline |
+| `bab4_cm_best.png` | Confusion matrix model baseline terbaik |
+| `bab4_importance.png` | Top-10 feature importance |
+| `03_Gambar/riset_roc.png` | Kurva ROC 4 model perluasan |
+| `03_Gambar/riset_recall_vs_baseline.png` | Recall baseline vs model perluasan |
+| `04_Hasil_Tabel/tabel_riset_model.csv` | Metrik 4 model perluasan |
+
+## Limitasi
+
+- `RobustScaler` di-fit pada seluruh data sebelum split. Untuk data tabular ini dampaknya kecil, tetapi versi produksi sebaiknya fit scaler hanya pada data latih.
+- Dataset kecil (918 baris) dan hanya memakai satu split 80:20; hasil bisa bergeser pada populasi atau rumah sakit lain.
+- Hyperparameter belum dioptimasi menyeluruh dan probabilitas belum dikalibrasi.
+- Belum ada model tersimpan (`.pkl`/`.joblib`) atau API inferensi; repository fokus pada eksperimen dan evaluasi.
+
 ## Teknologi
 
-- Python 3.10+
-- pandas, NumPy
-- scikit-learn
-- XGBoost, LightGBM
-- Matplotlib
+- **Python 3.10+**
+- **pandas**, **NumPy** — manipulasi data
+- **scikit-learn** — preprocessing, model baseline, cross-validation, metrik
+- **XGBoost**, **LightGBM** — gradient boosting
+- **Matplotlib** — visualisasi
 
 ## Author
 
-**Fattih Kuwaka Bekti** — NRP 241111005
+**Fattih Kuwaka Bekti** — NRP 241111005  
+GitHub: [@Ribersa](https://github.com/Ribersa)
