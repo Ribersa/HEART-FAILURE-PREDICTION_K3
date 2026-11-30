@@ -6,3 +6,17 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+# Output pipeline (dihasilkan ulang oleh skrip)
+heart_cleaned.csv
+heart_prepared.csv
+X_train.csv
+X_test.csv
+y_train.csv
+y_test.csv
+ringkasan_data_preparation.txt
+tabel_perbandingan_model.csv
+feature_importance_rf.csv
+bab4_*.png
+03_Gambar/
+04_Hasil_Tabel/

@@ -24,6 +24,7 @@ Repository ini berisi **kode analisis dan dataset** (`heart.csv`). Laporan tidak
 - [Output](#output)
 - [Limitasi](#limitasi)
 - [Teknologi](#teknologi)
+- [Lisensi](#lisensi)
 - [Author](#author)
 
 ## Dataset
@@ -120,15 +121,32 @@ XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehing
 - Jika tujuan utama adalah skrining awal dan meminimalkan kasus terlewat, Random Forest lebih tepat. Jika diperlukan probabilitas yang lebih terkalibrasi untuk ambang batas fleksibel, XGBoost lebih kuat.
 - Fitur paling berpengaruh pada Random Forest: `ST_Slope_Up`, `ST_Slope_Flat`, `ChestPainType_ASY`, `Oldpeak`, dan `MaxHR`.
 
+### Visualisasi
+
+**Kurva ROC model baseline.** Semakin dekat ke sudut kiri atas, semakin baik. Random Forest dan XGBoost konsisten berada di area teratas.
+
+<img src="assets/bab4_roc.png" alt="Kurva ROC seluruh model baseline pada data uji" width="720">
+
+**Feature importance Random Forest.** `ST_Slope`, `ChestPainType_ASY`, `Oldpeak`, dan `MaxHR` mendominasi keputusan model.
+
+<img src="assets/bab4_importance.png" alt="Top-10 feature importance Random Forest" width="720">
+
+**Recall baseline vs model perluasan.** Biru = baseline terbaik, merah = model perluasan. Random Forest tetap unggul tipis atas XGBoost, keduanya di atas 0.90.
+
+<img src="assets/gambar_4_5_recall.png" alt="Perbandingan recall baseline dan model perluasan" width="720">
+
 ## Struktur Repository
 
 ```
 .
-├── heart.csv             # Dataset mentah (918 x 12)
-├── data_preparation.py   # Imputasi, encoding, scaling, split
-├── modeling.py           # 6 model baseline + evaluasi + gambar
-├── riset_model.py        # 4 model perluasan + evaluasi + gambar
+├── assets/                # Gambar hasil untuk README
+├── heart.csv              # Dataset mentah (918 x 12)
+├── data_preparation.py    # Imputasi, encoding, scaling, split
+├── modeling.py            # 6 model baseline + evaluasi + gambar
+├── riset_model.py         # 4 model perluasan + evaluasi + gambar
 ├── requirements.txt
+├── LICENSE                # Lisensi MIT untuk kode
+├── DATASET_LICENSE.md     # Atribusi dataset (ODbL 1.0)
 ├── .gitignore
 └── README.md
 ```
@@ -194,6 +212,11 @@ python riset_model.py
 - **scikit-learn** — preprocessing, model baseline, cross-validation, metrik
 - **XGBoost**, **LightGBM** — gradient boosting
 - **Matplotlib** — visualisasi
+
+## Lisensi
+
+- **Kode** — [MIT](LICENSE). Bebas dipakai, diubah, dan didistribusikan dengan mencantumkan atribusi.
+- **Dataset** — [ODbL 1.0](DATASET_LICENSE.md). Hak cipta milik penulis asli; atribusi ke [fedesoriano](https://www.kaggle.com/fedesoriano/heart-failure-prediction) dan UCI Heart Disease.
 
 ## Author
 
