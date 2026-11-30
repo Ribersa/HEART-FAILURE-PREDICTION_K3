@@ -11,7 +11,7 @@ Klasifikasi risiko penyakit jantung dari 11 fitur klinis menggunakan dataset **H
 > **Recall tertinggi:** Random Forest — 0.931  
 > **ROC-AUC tertinggi:** XGBoost — 0.951
 
-Repository ini berisi **kode analisis saja**. Dataset dan laporan tidak disertakan.
+Repository ini berisi **kode analisis dan dataset** (`heart.csv`). Laporan tidak disertakan.
 
 ## Daftar Isi
 
@@ -28,11 +28,11 @@ Repository ini berisi **kode analisis saja**. Dataset dan laporan tidak disertak
 
 ## Dataset
 
-Dataset tidak di-upload ke repository. Unduh dari Kaggle:
+Dataset mentah tersedia di repository: **`heart.csv`** (918 baris × 12 kolom, 35 KB).
 
-**Heart Failure Prediction Dataset** — https://www.kaggle.com/datasets/fedesoriano/heart-failure-prediction
+Sumber asli: **Heart Failure Prediction Dataset** — https://www.kaggle.com/datasets/fedesoriano/heart-failure-prediction
 
-Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
+Dataset ini merupakan gabungan 5 dataset UCI Heart Disease (Cleveland, Hungarian, Switzerland, Long Beach VA, Stalog) pada 11 fitur yang sama, kemudian dideduplikasi menjadi 918 observasi. Lisensi: [ODbL 1.0](http://opendatacommons.org/licenses/odbl/1.0/).
 
 **Ringkasan data**
 
@@ -124,6 +124,7 @@ XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehing
 
 ```
 .
+├── heart.csv             # Dataset mentah (918 x 12)
 ├── data_preparation.py   # Imputasi, encoding, scaling, split
 ├── modeling.py           # 6 model baseline + evaluasi + gambar
 ├── riset_model.py        # 4 model perluasan + evaluasi + gambar
@@ -134,7 +135,7 @@ XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehing
 
 ## Instalasi
 
-Prasyarat: Python 3.10+ dan `heart.csv` dari Kaggle.
+Prasyarat: Python 3.10+. Dataset `heart.csv` sudah tersedia di repository.
 
 ```bash
 git clone https://github.com/Ribersa/HEART-FAILURE-PREDICTION.git
