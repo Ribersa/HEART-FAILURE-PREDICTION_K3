@@ -37,7 +37,6 @@ Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
    - Split 80:20 **stratified**, `random_state=42`.
 2. **Modeling baseline** (`modeling.py`) — Logistic Regression, KNN, SVM RBF, Decision Tree, Random Forest, HistGradientBoosting. Evaluasi 5-fold stratified cross-validation + test set.
 3. **Model perluasan** (`riset_model.py`) — XGBoost, LightGBM, MLP, AdaBoost pada split yang identik.
-4. **Visualisasi** (`buat_gambar_riset_id.py`) — regenerasi kurva ROC dan grafik recall dengan judul bahasa Indonesia.
 
 ## Hasil
 
@@ -70,7 +69,6 @@ Letakkan file `heart.csv` di root repository sebelum menjalankan pipeline.
 ├── data_preparation.py       # Imputasi, encoding, scaling, split
 ├── modeling.py               # 6 model baseline + evaluasi + gambar
 ├── riset_model.py            # 4 model perluasan + evaluasi + gambar
-├── buat_gambar_riset_id.py   # ROC & recall versi bahasa Indonesia
 ├── requirements.txt
 └── README.md
 ```
@@ -110,7 +108,6 @@ Unduh `heart.csv` dari Kaggle dan letakkan di root repository, lalu jalankan ber
 python data_preparation.py
 python modeling.py
 python riset_model.py
-python buat_gambar_riset_id.py   # opsional, butuh output dua skrip sebelumnya
 ```
 
 ## Teknologi
