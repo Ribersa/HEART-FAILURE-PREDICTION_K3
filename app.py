@@ -282,28 +282,26 @@ def _render_result_panel(result: dict[str, Any], bundle: dict[str, Any]) -> None
             f"</div>"
         )
 
-    st.markdown(
-        f"""
-        <div class="decision-panel" style="border-top-color: {fg_color};">
-            <div class="risk-label" style="color: {fg_color}; background-color: {bg_color}; border: 1px solid {fg_color};">
-                {band}
-            </div>
-            <div class="meta-line">Probabilitas risiko penyakit jantung</div>
-            <div class="prob-value">{prob_pct:.1f}%</div>
-            <div class="meta-line">Ambang batas Risiko Tinggi (OOF): >= {thr_pct:.1f}%</div>
-            <div class="meta-line">Rentang Perlu Pemantauan: {floor_pct:.1f}% sampai {thr_pct - 0.1:.1f}%</div>
-            <div class="meta-line">Model aktif: {bundle['model_name']}</div>
-            <div class="section-heading">Lima faktor paling berpengaruh pada model</div>
-            {factor_rows_html}
-            {imputation_html}
-            <div class="clinical-note">
-                Hasil ini merupakan dukungan skrining awal, bukan diagnosis medis.
-                Keputusan klinis tetap memerlukan evaluasi dokter dan pemeriksaan lanjutan.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    panel_parts = [
+        f'<div class="decision-panel" style="border-top-color: {fg_color};">',
+        f'<div class="risk-label" style="color: {fg_color}; background-color: {bg_color}; border: 1px solid {fg_color};">{band}</div>',
+        '<div class="meta-line">Probabilitas risiko penyakit jantung</div>',
+        f'<div class="prob-value">{prob_pct:.1f}%</div>',
+        f'<div class="meta-line">Ambang batas Risiko Tinggi (OOF): >= {thr_pct:.1f}%</div>',
+        f'<div class="meta-line">Rentang Perlu Pemantauan: {floor_pct:.1f}% sampai {thr_pct - 0.1:.1f}%</div>',
+        f'<div class="meta-line">Model aktif: {bundle["model_name"]}</div>',
+        '<div class="section-heading">Lima faktor paling berpengaruh pada model</div>',
+        factor_rows_html,
+    ]
+    if imputation_html:
+        panel_parts.append(imputation_html)
+    panel_parts.extend(
+        [
+            '<div class="clinical-note">Hasil ini merupakan dukungan skrining awal, bukan diagnosis medis. Keputusan klinis tetap memerlukan evaluasi dokter dan pemeriksaan lanjutan.</div>',
+            "</div>",
+        ]
     )
+    st.markdown("\n".join(panel_parts), unsafe_allow_html=True)
 
 
 def _render_screening_tab(bundle: dict[str, Any]) -> None:
