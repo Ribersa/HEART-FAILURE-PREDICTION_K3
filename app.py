@@ -1,0 +1,601 @@
+from __future__ import annotations
+
+import base64
+from pathlib import Path
+from typing import Any
+
+import matplotlib
+import pandas as pd
+import streamlit as st
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+from src.inference import load_bundle, predict_patient
+from src.schema import NUMERIC_BOUNDS
+
+BASE_DIR = Path(__file__).resolve().parent
+BUNDLE_PATH = BASE_DIR / "artifacts" / "model_bundle.joblib"
+DISPLAY_FONT_PATH = BASE_DIR / "assets" / "fonts" / "GROZEN-MEDICAL-Bold.otf"
+
+FEATURE_LABELS_ID: dict[str, str] = {
+    "ST_Slope": "Kemiringan segmen ST (ST_Slope)",
+    "ChestPainType": "Tipe nyeri dada (ChestPainType)",
+    "ExerciseAngina": "Angina saat olahraga (ExerciseAngina)",
+    "Oldpeak": "Depresi segmen ST (Oldpeak)",
+    "MaxHR": "Detak jantung maksimum (MaxHR)",
+    "Cholesterol": "Kolesterol serum (Cholesterol)",
+    "Age": "Usia pasien (Age)",
+    "RestingBP": "Tekanan darah istirahat (RestingBP)",
+    "Sex": "Jenis kelamin (Sex)",
+    "FastingBS": "Gula darah puasa > 120 mg/dL (FastingBS)",
+    "RestingECG": "Hasil EKG istirahat (RestingECG)",
+}
+
+SEX_OPTIONS = {"Laki-laki (M)": "M", "Perempuan (F)": "F"}
+CHEST_PAIN_OPTIONS = {
+    "ASY: Tanpa gejala nyeri dada": "ASY",
+    "NAP: Nyeri non-anginal": "NAP",
+    "ATA: Angina atipikal": "ATA",
+    "TA: Angina tipikal": "TA",
+}
+ECG_OPTIONS = {
+    "Normal: EKG istirahat normal": "Normal",
+    "ST: Kelainan gelombang ST-T": "ST",
+    "LVH: Hipertrofi ventrikel kiri": "LVH",
+}
+ANGINA_OPTIONS = {"Tidak (N)": "N", "Ya (Y)": "Y"}
+SLOPE_OPTIONS = {
+    "Up: Menanjak (upsloping)": "Up",
+    "Flat: Mendatar (flat)": "Flat",
+    "Down: Menurun (downsloping)": "Down",
+}
+FASTING_BS_OPTIONS = {"Tidak (<= 120 mg/dL)": 0, "Ya (> 120 mg/dL)": 1}
+
+RISK_STYLES: dict[str, tuple[str, str]] = {
+    "Risiko Tinggi": ("#9E1F32", "#FDF2F4"),
+    "Perlu Pemantauan": ("#8A4B08", "#FFF8EB"),
+    "Risiko Rendah": ("#1B5E3A", "#EFF8F3"),
+}
+
+
+@st.cache_resource
+def get_model_bundle(bundle_path: str = str(BUNDLE_PATH)) -> dict[str, Any]:
+    return load_bundle(bundle_path)
+
+
+@st.cache_data
+def _load_display_font_b64(font_path: str = str(DISPLAY_FONT_PATH)) -> str:
+    path = Path(font_path)
+    if not path.is_file():
+        return ""
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def _inject_styles() -> None:
+    font_b64 = _load_display_font_b64()
+    font_face = (
+        f"""
+        @font-face {{
+            font-family: 'Grozen Medical';
+            src: url('data:font/otf;base64,{font_b64}') format('opentype');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }}
+        """
+        if font_b64
+        else ""
+    )
+
+    st.markdown(
+        f"""
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+        {font_face}
+
+        html, body, [class*="css"], .stApp {{
+            font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: #1B242B;
+            background-color: #F7F8F6;
+        }}
+
+        .block-container {{
+            max-width: 1120px;
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+        }}
+
+        .clinical-header {{
+            border-bottom: 1px solid #C8D1D0;
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+        }}
+
+        .clinical-title {{
+            font-family: 'Grozen Medical', 'IBM Plex Sans', sans-serif;
+            font-size: clamp(1.25rem, 2.1vw, 1.85rem);
+            line-height: 1.25;
+            letter-spacing: 0.02em;
+            color: #1B242B;
+            margin: 0 0 0.45rem 0;
+        }}
+
+        .clinical-subtitle {{
+            font-size: 0.96rem;
+            line-height: 1.5;
+            color: #4B5963;
+            margin: 0;
+        }}
+
+        .section-heading {{
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #1B242B;
+            margin: 1rem 0 0.5rem 0;
+            padding-bottom: 0.25rem;
+            border-bottom: 1px solid #D8DFDD;
+        }}
+
+        .decision-panel {{
+            background-color: #FFFFFF;
+            border: 1px solid #C8D1D0;
+            border-top: 3px solid #0F5C63;
+            border-radius: 8px;
+            padding: 1.25rem;
+        }}
+
+        .decision-panel-empty {{
+            background-color: #EEF1EE;
+            border: 1px solid #C8D1D0;
+            border-top: 3px solid #0F5C63;
+            border-radius: 8px;
+            padding: 1.25rem;
+        }}
+
+        .decision-panel-error {{
+            background-color: #FDF2F4;
+            border: 1px solid #9E1F32;
+            border-top: 3px solid #9E1F32;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            color: #9E1F32;
+        }}
+
+        .risk-label {{
+            display: inline-block;
+            font-size: 0.88rem;
+            font-weight: 600;
+            padding: 0.25rem 0.65rem;
+            border-radius: 4px;
+            margin-bottom: 0.75rem;
+        }}
+
+        .prob-value {{
+            font-size: clamp(2rem, 3.2vw, 2.75rem);
+            font-weight: 700;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+            color: #1B242B;
+            margin: 0.15rem 0 0.5rem 0;
+        }}
+
+        .meta-line {{
+            font-size: 0.88rem;
+            color: #4B5963;
+            font-variant-numeric: tabular-nums;
+            margin: 0.2rem 0;
+        }}
+
+        .factor-row {{
+            display: flex;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.35rem 0;
+            border-bottom: 1px solid #EEF1EE;
+            font-size: 0.88rem;
+        }}
+
+        .factor-weight {{
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: #0F5C63;
+            white-space: nowrap;
+        }}
+
+        .clinical-note {{
+            margin-top: 1rem;
+            padding: 0.75rem 0.9rem;
+            background-color: #EEF1EE;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            line-height: 1.45;
+            color: #1B242B;
+        }}
+
+        .stButton > button, button[kind="primary"] {{
+            min-height: 44px;
+            border-radius: 6px;
+            font-weight: 600;
+            padding: 0.5rem 1.1rem;
+        }}
+
+        .stButton > button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        button:focus-visible {{
+            outline: 2px solid #0F5C63 !important;
+            outline-offset: 2px !important;
+        }}
+
+        div[data-baseweb="input"] > div,
+        div[data-baseweb="select"] > div {{
+            border-color: #6B7A85 !important;
+            border-radius: 6px !important;
+        }}
+
+        @media (max-width: 600px) {{
+            .block-container {{
+                padding-top: 1.1rem;
+                padding-left: 0.9rem;
+                padding-right: 0.9rem;
+            }}
+            .clinical-title {{
+                font-size: 1.2rem;
+            }}
+            .stButton > button {{
+                width: 100%;
+            }}
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _render_result_panel(result: dict[str, Any], bundle: dict[str, Any]) -> None:
+    band = result["risk_band"]
+    fg_color, bg_color = RISK_STYLES[band]
+    prob_pct = result["probability"] * 100.0
+    thr_pct = result["threshold"] * 100.0
+    floor_pct = result["borderline_floor"] * 100.0
+
+    factor_rows_html = "".join(
+        f"<div class='factor-row'>"
+        f"<span>{FEATURE_LABELS_ID.get(item['feature'], item['feature'])}</span>"
+        f"<span class='factor-weight'>{item['importance'] * 100.0:.1f}%</span>"
+        f"</div>"
+        for item in result["top_factors"]
+    )
+
+    imputation_html = ""
+    if result["imputed_fields"]:
+        medians = bundle["training_medians"]
+        details = ", ".join(
+            f"{col} (median latih: {medians.get(col, '-')})"
+            for col in result["imputed_fields"]
+        )
+        imputation_html = (
+            f"<div class='clinical-note'>"
+            f"<strong>Catatan imputasi data lab:</strong> Nilai kosong diisi otomatis oleh pipeline "
+            f"menggunakan median data latih untuk {details}."
+            f"</div>"
+        )
+
+    st.markdown(
+        f"""
+        <div class="decision-panel" style="border-top-color: {fg_color};">
+            <div class="risk-label" style="color: {fg_color}; background-color: {bg_color}; border: 1px solid {fg_color};">
+                {band}
+            </div>
+            <div class="meta-line">Probabilitas risiko penyakit jantung</div>
+            <div class="prob-value">{prob_pct:.1f}%</div>
+            <div class="meta-line">Ambang batas Risiko Tinggi (OOF): >= {thr_pct:.1f}%</div>
+            <div class="meta-line">Rentang Perlu Pemantauan: {floor_pct:.1f}% sampai {thr_pct - 0.1:.1f}%</div>
+            <div class="meta-line">Model aktif: {bundle['model_name']}</div>
+            <div class="section-heading">Lima faktor paling berpengaruh pada model</div>
+            {factor_rows_html}
+            {imputation_html}
+            <div class="clinical-note">
+                Hasil ini merupakan dukungan skrining awal, bukan diagnosis medis.
+                Keputusan klinis tetap memerlukan evaluasi dokter dan pemeriksaan lanjutan.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _render_screening_tab(bundle: dict[str, Any]) -> None:
+    col_form, col_result = st.columns([1.15, 0.85], gap="large")
+
+    with col_form:
+        st.markdown("<div class='section-heading'>1. Profil pasien dan tanda vital</div>", unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        with c1:
+            age = st.number_input(
+                "Usia (tahun)",
+                min_value=int(NUMERIC_BOUNDS["Age"][0]),
+                max_value=int(NUMERIC_BOUNDS["Age"][1]),
+                value=54,
+                step=1,
+            )
+            sex_label = st.selectbox("Jenis kelamin", list(SEX_OPTIONS.keys()))
+        with c2:
+            bp_unknown = st.checkbox("Belum ada data tekanan darah", value=False)
+            resting_bp = st.number_input(
+                "Tekanan darah istirahat (mm Hg)",
+                min_value=int(NUMERIC_BOUNDS["RestingBP"][0]),
+                max_value=int(NUMERIC_BOUNDS["RestingBP"][1]),
+                value=130,
+                step=1,
+                disabled=bp_unknown,
+                help="Tekanan darah sistolik saat istirahat dalam mm Hg.",
+            )
+            max_hr = st.number_input(
+                "Detak jantung maksimum (bpm)",
+                min_value=int(NUMERIC_BOUNDS["MaxHR"][0]),
+                max_value=int(NUMERIC_BOUNDS["MaxHR"][1]),
+                value=140,
+                step=1,
+                help="Denyut jantung tertinggi yang tercapai saat uji latih.",
+            )
+
+        st.markdown("<div class='section-heading'>2. Keluhan nyeri dada dan respons latihan</div>", unsafe_allow_html=True)
+        c3, c4 = st.columns(2)
+        with c3:
+            cp_label = st.selectbox(
+                "Tipe nyeri dada (ChestPainType)",
+                list(CHEST_PAIN_OPTIONS.keys()),
+            )
+        with c4:
+            angina_label = st.selectbox(
+                "Angina akibat olahraga (ExerciseAngina)",
+                list(ANGINA_OPTIONS.keys()),
+            )
+
+        st.markdown("<div class='section-heading'>3. Hasil EKG dan laboratorium</div>", unsafe_allow_html=True)
+        c5, c6 = st.columns(2)
+        with c5:
+            chol_unknown = st.checkbox("Belum ada hasil lab kolesterol", value=False)
+            cholesterol = st.number_input(
+                "Kolesterol serum (mg/dL)",
+                min_value=int(NUMERIC_BOUNDS["Cholesterol"][0]),
+                max_value=int(NUMERIC_BOUNDS["Cholesterol"][1]),
+                value=230,
+                step=1,
+                disabled=chol_unknown,
+                help="Kadar kolesterol total serum dalam mg/dL.",
+            )
+            fasting_label = st.selectbox(
+                "Gula darah puasa > 120 mg/dL (FastingBS)",
+                list(FASTING_BS_OPTIONS.keys()),
+            )
+        with c6:
+            ecg_label = st.selectbox(
+                "EKG istirahat (RestingECG)",
+                list(ECG_OPTIONS.keys()),
+            )
+            oldpeak = st.number_input(
+                "Depresi segmen ST (Oldpeak)",
+                min_value=float(NUMERIC_BOUNDS["Oldpeak"][0]),
+                max_value=float(NUMERIC_BOUNDS["Oldpeak"][1]),
+                value=1.0,
+                step=0.1,
+                format="%.1f",
+                help="Depresi ST akibat olahraga dibanding istirahat.",
+            )
+            slope_label = st.selectbox(
+                "Kemiringan segmen ST (ST_Slope)",
+                list(SLOPE_OPTIONS.keys()),
+            )
+
+        submitted = st.button("Hitung Risiko Jantung", type="primary")
+
+    with col_result:
+        if submitted:
+            payload = {
+                "Age": age,
+                "Sex": SEX_OPTIONS[sex_label],
+                "ChestPainType": CHEST_PAIN_OPTIONS[cp_label],
+                "RestingBP": None if bp_unknown else resting_bp,
+                "Cholesterol": None if chol_unknown else cholesterol,
+                "FastingBS": FASTING_BS_OPTIONS[fasting_label],
+                "RestingECG": ECG_OPTIONS[ecg_label],
+                "MaxHR": max_hr,
+                "ExerciseAngina": ANGINA_OPTIONS[angina_label],
+                "Oldpeak": oldpeak,
+                "ST_Slope": SLOPE_OPTIONS[slope_label],
+            }
+            try:
+                with st.spinner("Menghitung probabilitas risiko..."):
+                    result = predict_patient(bundle, payload)
+                st.session_state["last_result"] = result
+                st.session_state["last_error"] = None
+            except ValueError as exc:
+                st.session_state["last_error"] = str(exc)
+
+        if st.session_state.get("last_error"):
+            st.markdown(
+                f"""
+                <div class="decision-panel-error">
+                    <strong>Input tidak valid</strong><br/>
+                    {st.session_state['last_error']}
+                    Periksa kembali nilai parameter di sisi kiri lalu hitung ulang.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        elif st.session_state.get("last_result"):
+            _render_result_panel(st.session_state["last_result"], bundle)
+        else:
+            st.markdown(
+                """
+                <div class="decision-panel-empty">
+                    <strong>Belum ada hasil skrining</strong>
+                    <p class="meta-line" style="margin-top: 0.5rem;">
+                        Isi 11 parameter klinis pasien di sisi kiri, centang kotak data lab kosong bila
+                        hasil kolesterol atau tekanan darah belum tersedia, lalu pilih
+                        <strong>Hitung Risiko Jantung</strong>.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+
+def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
+    meta = bundle["metadata"]
+    test_default = bundle["test_metrics"]["default_0_5"]
+    test_tuned = bundle["test_metrics"]["tuned_oof"]
+
+    st.markdown(
+        f"""
+        <div class="decision-panel" style="margin-bottom: 1.25rem;">
+            <strong>Ringkasan model aktif: {bundle['model_name']}</strong>
+            <div class="meta-line" style="margin-top: 0.35rem;">
+                Split data stratified 80:20 tanpa leakage ({meta['train_rows']} data latih, {meta['test_rows']} data uji terkunci, seed {meta['random_state']}).
+                Threshold skrining OOF aktif: {bundle['threshold']:.2f} (target recall minimal {meta['min_recall_target']:.2f}).
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='section-heading'>Perbandingan 5-Fold Cross-Validation pada Data Latih</div>", unsafe_allow_html=True)
+    cv_df = pd.DataFrame(bundle["cv_leaderboard"]).rename(
+        columns={
+            "model": "Model",
+            "cv_roc_auc": "CV ROC-AUC",
+            "cv_recall_default": "Recall (0.50)",
+            "cv_f1_default": "F1 (0.50)",
+            "oof_threshold": "Threshold OOF",
+            "oof_recall_tuned": "Recall (OOF)",
+            "oof_precision_tuned": "Precision (OOF)",
+            "oof_f1_tuned": "F1 (OOF)",
+        }
+    )
+    st.dataframe(
+        cv_df[
+            [
+                "Model",
+                "CV ROC-AUC",
+                "Recall (0.50)",
+                "Threshold OOF",
+                "Recall (OOF)",
+                "Precision (OOF)",
+                "F1 (OOF)",
+            ]
+        ],
+        width="stretch",
+        hide_index=True,
+    )
+
+    st.markdown("<div class='section-heading'>Evaluasi Sekali pada Test Set Terkunci (n=184)</div>", unsafe_allow_html=True)
+    test_df = pd.DataFrame(
+        [
+            {"Mode Ambang": "Default (0.50)", **test_default},
+            {"Mode Ambang": f"Skrining OOF ({bundle['threshold']:.2f})", **test_tuned},
+        ]
+    ).rename(
+        columns={
+            "accuracy": "Accuracy",
+            "precision": "Precision",
+            "recall": "Recall",
+            "f1": "F1",
+            "roc_auc": "ROC-AUC",
+            "fn": "FN (Terlewat)",
+            "fp": "FP (Alarm Palsu)",
+        }
+    )
+    st.dataframe(
+        test_df[
+            [
+                "Mode Ambang",
+                "Accuracy",
+                "Recall",
+                "Precision",
+                "F1",
+                "ROC-AUC",
+                "FN (Terlewat)",
+                "FP (Alarm Palsu)",
+            ]
+        ],
+        width="stretch",
+        hide_index=True,
+    )
+
+    st.markdown("<div class='section-heading'>Fitur klinis mana yang paling memengaruhi keputusan model?</div>", unsafe_allow_html=True)
+    imp_df = pd.DataFrame(bundle["feature_importance"])
+    imp_df["label"] = imp_df["feature"].map(lambda f: FEATURE_LABELS_ID.get(f, f))
+    imp_df["pct"] = imp_df["importance"] * 100.0
+    imp_df = imp_df.sort_values("pct", ascending=True)
+
+    fig, ax = plt.subplots(figsize=(8.2, 4.4), facecolor="#F7F8F6")
+    ax.set_facecolor("#F7F8F6")
+    bars = ax.barh(imp_df["label"], imp_df["pct"], color="#0F5C63", height=0.62)
+    ax.set_xlabel("Proporsi bobot kepentingan model (%)", color="#1B242B", fontsize=9.5)
+    ax.set_xlim(0, max(imp_df["pct"].max() * 1.18, 5.0))
+    ax.tick_params(axis="both", colors="#1B242B", labelsize=9)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax.spines[spine].set_color("#6B7A85")
+    for bar, val in zip(bars, imp_df["pct"]):
+        ax.text(
+            val + 0.4,
+            bar.get_y() + bar.get_height() / 2,
+            f"{val:.1f}%",
+            va="center",
+            color="#1B242B",
+            fontsize=8.5,
+        )
+    fig.tight_layout()
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title="Skrining Risiko Penyakit Jantung",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    _inject_styles()
+
+    st.markdown(
+        """
+        <div class="clinical-header">
+            <h1 class="clinical-title">Skrining Risiko Penyakit Jantung</h1>
+            <p class="clinical-subtitle">
+                Alat bantu skrining awal berbasis 11 parameter klinis untuk memperkirakan probabilitas
+                risiko penyakit jantung dengan prioritas meminimalkan kasus berisiko yang terlewat.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    try:
+        bundle = get_model_bundle()
+    except (FileNotFoundError, ValueError) as exc:
+        st.markdown(
+            f"""
+            <div class="decision-panel-error">
+                <strong>Artefak model belum siap</strong><br/>
+                {exc}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        return
+
+    tab_screen, tab_eval = st.tabs(["Skrining Pasien", "Evaluasi Model"])
+    with tab_screen:
+        _render_screening_tab(bundle)
+    with tab_eval:
+        _render_evaluation_tab(bundle)
+
+
+if __name__ == "__main__":
+    main()
