@@ -20,3 +20,10 @@ feature_importance_rf.csv
 bab4_*.png
 03_Gambar/
 04_Hasil_Tabel/
+
+# Artefak model biner dan cache pytest
+artifacts/*.joblib
+.pytest_cache/
+
+# Local custom font assets (not redistributed)
+assets/fonts/
