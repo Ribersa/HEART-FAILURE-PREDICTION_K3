@@ -102,7 +102,7 @@ def _inject_styles() -> None:
 
         .block-container {{
             max-width: 1120px;
-            padding-top: 2rem;
+            padding-top: 4.25rem;
             padding-bottom: 3rem;
         }}
 
@@ -112,13 +112,14 @@ def _inject_styles() -> None:
             margin-bottom: 1.5rem;
         }}
 
-        .clinical-title {{
-            font-family: 'Grozen Medical', 'IBM Plex Sans', sans-serif;
-            font-size: clamp(1.25rem, 2.1vw, 1.85rem);
-            line-height: 1.25;
+        h1.clinical-title, .clinical-title {{
+            font-family: 'Grozen Medical', 'IBM Plex Sans', sans-serif !important;
+            font-size: clamp(1.25rem, 2.1vw, 1.85rem) !important;
+            line-height: 1.25 !important;
             letter-spacing: 0.02em;
             color: #1B242B;
             margin: 0 0 0.45rem 0;
+            padding: 0 !important;
         }}
 
         .clinical-subtitle {{
@@ -236,7 +237,7 @@ def _inject_styles() -> None:
 
         @media (max-width: 600px) {{
             .block-container {{
-                padding-top: 1.1rem;
+                padding-top: 4rem;
                 padding-left: 0.9rem;
                 padding-right: 0.9rem;
             }}
