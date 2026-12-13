@@ -133,9 +133,18 @@ def _inject_styles() -> None:
             font-size: 0.95rem;
             font-weight: 600;
             color: #1B242B;
-            margin: 1rem 0 0.5rem 0;
-            padding-bottom: 0.25rem;
+            margin: 1.25rem 0 0.75rem 0;
+            padding-bottom: 0.35rem;
             border-bottom: 1px solid #D8DFDD;
+        }}
+
+        .section-heading-first {{
+            margin-top: 0.25rem;
+        }}
+
+        div[data-testid="stCheckbox"] {{
+            margin-top: -0.35rem;
+            margin-bottom: 0.25rem;
         }}
 
         .decision-panel {{
@@ -309,9 +318,12 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
     col_form, col_result = st.columns([1.15, 0.85], gap="large")
 
     with col_form:
-        st.markdown("<div class='section-heading'>1. Profil pasien dan tanda vital</div>", unsafe_allow_html=True)
-        c1, c2 = st.columns(2)
-        with c1:
+        st.markdown(
+            "<div class='section-heading section-heading-first'>1. Profil pasien dan tanda vital</div>",
+            unsafe_allow_html=True,
+        )
+        r1_left, r1_right = st.columns(2, gap="medium")
+        with r1_left:
             age = st.number_input(
                 "Usia (tahun)",
                 min_value=int(NUMERIC_BOUNDS["Age"][0]),
@@ -319,18 +331,26 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 value=54,
                 step=1,
             )
+        with r1_right:
             sex_label = st.selectbox("Jenis kelamin", list(SEX_OPTIONS.keys()))
-        with c2:
-            bp_unknown = st.checkbox("Belum ada data tekanan darah", value=False)
+
+        r2_left, r2_right = st.columns(2, gap="medium")
+        with r2_left:
             resting_bp = st.number_input(
                 "Tekanan darah istirahat (mm Hg)",
                 min_value=int(NUMERIC_BOUNDS["RestingBP"][0]),
                 max_value=int(NUMERIC_BOUNDS["RestingBP"][1]),
                 value=130,
                 step=1,
-                disabled=bp_unknown,
+                disabled=st.session_state.get("bp_unknown", False),
                 help="Tekanan darah sistolik saat istirahat dalam mm Hg.",
             )
+            bp_unknown = st.checkbox(
+                "Belum ada data tekanan darah",
+                value=False,
+                key="bp_unknown",
+            )
+        with r2_right:
             max_hr = st.number_input(
                 "Detak jantung maksimum (bpm)",
                 min_value=int(NUMERIC_BOUNDS["MaxHR"][0]),
@@ -340,41 +360,63 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 help="Denyut jantung tertinggi yang tercapai saat uji latih.",
             )
 
-        st.markdown("<div class='section-heading'>2. Keluhan nyeri dada dan respons latihan</div>", unsafe_allow_html=True)
-        c3, c4 = st.columns(2)
-        with c3:
+        st.markdown(
+            "<div class='section-heading'>2. Keluhan nyeri dan laboratorium</div>",
+            unsafe_allow_html=True,
+        )
+        r3_left, r3_right = st.columns(2, gap="medium")
+        with r3_left:
             cp_label = st.selectbox(
                 "Tipe nyeri dada (ChestPainType)",
                 list(CHEST_PAIN_OPTIONS.keys()),
             )
-        with c4:
+        with r3_right:
             angina_label = st.selectbox(
                 "Angina akibat olahraga (ExerciseAngina)",
                 list(ANGINA_OPTIONS.keys()),
             )
 
-        st.markdown("<div class='section-heading'>3. Hasil EKG dan laboratorium</div>", unsafe_allow_html=True)
-        c5, c6 = st.columns(2)
-        with c5:
-            chol_unknown = st.checkbox("Belum ada hasil lab kolesterol", value=False)
+        r4_left, r4_right = st.columns(2, gap="medium")
+        with r4_left:
             cholesterol = st.number_input(
                 "Kolesterol serum (mg/dL)",
                 min_value=int(NUMERIC_BOUNDS["Cholesterol"][0]),
                 max_value=int(NUMERIC_BOUNDS["Cholesterol"][1]),
                 value=230,
                 step=1,
-                disabled=chol_unknown,
+                disabled=st.session_state.get("chol_unknown", False),
                 help="Kadar kolesterol total serum dalam mg/dL.",
             )
-            fasting_label = st.selectbox(
-                "Gula darah puasa > 120 mg/dL (FastingBS)",
-                list(FASTING_BS_OPTIONS.keys()),
+            chol_unknown = st.checkbox(
+                "Belum ada hasil lab kolesterol",
+                value=False,
+                key="chol_unknown",
             )
-        with c6:
+        with r4_right:
+            fasting_label = st.selectbox(
+                "Gula darah puasa (FastingBS)",
+                list(FASTING_BS_OPTIONS.keys()),
+                help="Pilih Ya jika kadar gula darah puasa > 120 mg/dL.",
+            )
+
+        st.markdown(
+            "<div class='section-heading'>3. Hasil EKG</div>",
+            unsafe_allow_html=True,
+        )
+        r5_left, r5_right = st.columns(2, gap="medium")
+        with r5_left:
             ecg_label = st.selectbox(
                 "EKG istirahat (RestingECG)",
                 list(ECG_OPTIONS.keys()),
             )
+        with r5_right:
+            slope_label = st.selectbox(
+                "Kemiringan segmen ST (ST_Slope)",
+                list(SLOPE_OPTIONS.keys()),
+            )
+
+        r6_left, _ = st.columns(2, gap="medium")
+        with r6_left:
             oldpeak = st.number_input(
                 "Depresi segmen ST (Oldpeak)",
                 min_value=float(NUMERIC_BOUNDS["Oldpeak"][0]),
@@ -384,12 +426,9 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 format="%.1f",
                 help="Depresi ST akibat olahraga dibanding istirahat.",
             )
-            slope_label = st.selectbox(
-                "Kemiringan segmen ST (ST_Slope)",
-                list(SLOPE_OPTIONS.keys()),
-            )
 
-        submitted = st.button("Hitung Risiko Jantung", type="primary")
+        st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+        submitted = st.button("Hitung Risiko Jantung", type="primary", width="stretch")
 
     with col_result:
         if submitted:
