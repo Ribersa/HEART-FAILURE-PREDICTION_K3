@@ -4,15 +4,11 @@ import base64
 from pathlib import Path
 from typing import Any
 
-import matplotlib
 import pandas as pd
 import streamlit as st
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
 from src.inference import load_bundle, predict_patient
-from src.schema import NUMERIC_BOUNDS
+from src.schema import DIASTOLIC_BOUNDS, NUMERIC_BOUNDS, validate_blood_pressure
 
 BASE_DIR = Path(__file__).resolve().parent
 BUNDLE_PATH = BASE_DIR / "artifacts" / "model_bundle.joblib"
@@ -26,7 +22,7 @@ FEATURE_LABELS_ID: dict[str, str] = {
     "MaxHR": "Detak jantung maksimum (MaxHR)",
     "Cholesterol": "Kolesterol serum (Cholesterol)",
     "Age": "Usia pasien (Age)",
-    "RestingBP": "Tekanan darah istirahat (RestingBP)",
+    "RestingBP": "Tekanan darah sistolik saat istirahat (RestingBP)",
     "Sex": "Jenis kelamin (Sex)",
     "FastingBS": "Gula darah puasa > 120 mg/dL (FastingBS)",
     "RestingECG": "Hasil EKG istirahat (RestingECG)",
@@ -58,6 +54,41 @@ RISK_STYLES: dict[str, tuple[str, str]] = {
     "Risiko Rendah": ("#1B5E3A", "#EFF8F3"),
 }
 
+# Token warna untuk CSS custom dan grafik. Streamlit menyediakan tema lewat
+# config.toml [theme.light]/[theme.dark]; st.context.theme.type memberi tahu
+# tema aktif agar panel custom dan matplotlib ikut berubah.
+THEME_TOKENS: dict[str, dict[str, str]] = {
+    "light": {
+        "canvas": "#F7F8F6",
+        "surface": "#EEF1EE",
+        "panel": "#FFFFFF",
+        "text": "#1B242B",
+        "muted": "#4B5963",
+        "primary": "#0F5C63",
+        "accent": "#0F5C63",
+        "border": "#C8D1D0",
+        "control_border": "#6B7A85",
+        "button_text": "#FFFFFF",
+    },
+    "dark": {
+        "canvas": "#11161A",
+        "surface": "#1B2B33",
+        "panel": "#1B2B33",
+        "text": "#E6EDF2",
+        "muted": "#9FB0BD",
+        "primary": "#128091",
+        "accent": "#7DD3C8",
+        "border": "#3A4A52",
+        "control_border": "#6B7A85",
+        "button_text": "#FFFFFF",
+    },
+}
+
+
+def _theme_name() -> str:
+    theme_type = getattr(st.context.theme, "type", None)
+    return "dark" if theme_type == "dark" else "light"
+
 
 @st.cache_resource
 def get_model_bundle(bundle_path: str = str(BUNDLE_PATH)) -> dict[str, Any]:
@@ -73,6 +104,7 @@ def _load_display_font_b64(font_path: str = str(DISPLAY_FONT_PATH)) -> str:
 
 
 def _inject_styles() -> None:
+    tokens = THEME_TOKENS[_theme_name()]
     font_b64 = _load_display_font_b64()
     font_face = (
         f"""
@@ -96,8 +128,8 @@ def _inject_styles() -> None:
 
         html, body, [class*="css"], .stApp {{
             font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            color: #1B242B;
-            background-color: #F7F8F6;
+            color: {tokens["text"]};
+            background-color: {tokens["canvas"]};
         }}
 
         .block-container {{
@@ -107,7 +139,7 @@ def _inject_styles() -> None:
         }}
 
         .clinical-header {{
-            border-bottom: 1px solid #C8D1D0;
+            border-bottom: 1px solid {tokens["border"]};
             padding-bottom: 1rem;
             margin-bottom: 1.5rem;
         }}
@@ -117,7 +149,7 @@ def _inject_styles() -> None:
             font-size: clamp(1.25rem, 2.1vw, 1.85rem) !important;
             line-height: 1.25 !important;
             letter-spacing: 0.02em;
-            color: #1B242B;
+            color: {tokens["text"]};
             margin: 0 0 0.45rem 0;
             padding: 0 !important;
         }}
@@ -125,17 +157,17 @@ def _inject_styles() -> None:
         .clinical-subtitle {{
             font-size: 0.96rem;
             line-height: 1.5;
-            color: #4B5963;
+            color: {tokens["muted"]};
             margin: 0;
         }}
 
         .section-heading {{
             font-size: 0.95rem;
             font-weight: 600;
-            color: #1B242B;
+            color: {tokens["text"]};
             margin: 1.25rem 0 0.75rem 0;
             padding-bottom: 0.35rem;
-            border-bottom: 1px solid #D8DFDD;
+            border-bottom: 1px solid {tokens["border"]};
         }}
 
         .section-heading-first {{
@@ -148,17 +180,17 @@ def _inject_styles() -> None:
         }}
 
         .decision-panel {{
-            background-color: #FFFFFF;
-            border: 1px solid #C8D1D0;
-            border-top: 3px solid #0F5C63;
+            background-color: {tokens["panel"]};
+            border: 1px solid {tokens["border"]};
+            border-top: 3px solid {tokens["primary"]};
             border-radius: 8px;
             padding: 1.25rem;
         }}
 
         .decision-panel-empty {{
-            background-color: #EEF1EE;
-            border: 1px solid #C8D1D0;
-            border-top: 3px solid #0F5C63;
+            background-color: {tokens["surface"]};
+            border: 1px solid {tokens["border"]};
+            border-top: 3px solid {tokens["primary"]};
             border-radius: 8px;
             padding: 1.25rem;
         }}
@@ -186,13 +218,13 @@ def _inject_styles() -> None:
             font-weight: 700;
             line-height: 1.1;
             font-variant-numeric: tabular-nums;
-            color: #1B242B;
+            color: {tokens["text"]};
             margin: 0.15rem 0 0.5rem 0;
         }}
 
         .meta-line {{
             font-size: 0.88rem;
-            color: #4B5963;
+            color: {tokens["muted"]};
             font-variant-numeric: tabular-nums;
             margin: 0.2rem 0;
         }}
@@ -202,25 +234,25 @@ def _inject_styles() -> None:
             justify-content: space-between;
             gap: 0.75rem;
             padding: 0.35rem 0;
-            border-bottom: 1px solid #EEF1EE;
+            border-bottom: 1px solid {tokens["surface"]};
             font-size: 0.88rem;
         }}
 
         .factor-weight {{
             font-weight: 600;
             font-variant-numeric: tabular-nums;
-            color: #0F5C63;
+            color: {tokens["accent"]};
             white-space: nowrap;
         }}
 
         .clinical-note {{
             margin-top: 1rem;
             padding: 0.75rem 0.9rem;
-            background-color: #EEF1EE;
+            background-color: {tokens["surface"]};
             border-radius: 6px;
             font-size: 0.84rem;
             line-height: 1.45;
-            color: #1B242B;
+            color: {tokens["text"]};
         }}
 
         .stButton > button, button[kind="primary"] {{
@@ -234,14 +266,88 @@ def _inject_styles() -> None:
         input:focus-visible,
         select:focus-visible,
         button:focus-visible {{
-            outline: 2px solid #0F5C63 !important;
+            outline: 2px solid {tokens["accent"]} !important;
             outline-offset: 2px !important;
         }}
 
         div[data-baseweb="input"] > div,
         div[data-baseweb="select"] > div {{
-            border-color: #6B7A85 !important;
+            border-color: {tokens["control_border"]} !important;
             border-radius: 6px !important;
+        }}
+
+        .prob-meter {{
+            margin: 0.6rem 0 0.25rem 0;
+        }}
+
+        .prob-meter-track {{
+            position: relative;
+            height: 8px;
+            border-radius: 4px;
+            background-color: {tokens["surface"]};
+            border: 1px solid {tokens["border"]};
+        }}
+
+        .prob-meter-fill {{
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            border-radius: 4px 0 0 4px;
+        }}
+
+        .prob-meter-marker {{
+            position: absolute;
+            top: -3px;
+            bottom: -3px;
+            width: 2px;
+            background-color: {tokens["text"]};
+        }}
+
+        .prob-meter-floor {{
+            position: absolute;
+            top: -3px;
+            bottom: -3px;
+            width: 2px;
+            background-color: {tokens["muted"]};
+        }}
+
+        .imp-row {{
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) 2fr 3.5rem;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.3rem 0;
+            border-bottom: 1px solid {tokens["surface"]};
+            font-size: 0.88rem;
+        }}
+
+        .imp-track {{
+            height: 10px;
+            border-radius: 5px;
+            background-color: {tokens["surface"]};
+            border: 1px solid {tokens["border"]};
+            overflow: hidden;
+        }}
+
+        .imp-fill {{
+            height: 100%;
+            background-color: {tokens["primary"]};
+        }}
+
+        .imp-value {{
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: {tokens["accent"]};
+            text-align: right;
+            white-space: nowrap;
+        }}
+
+        @media (prefers-reduced-motion: reduce) {{
+            *, *::before, *::after {{
+                transition: none !important;
+                animation: none !important;
+            }}
         }}
 
         @media (max-width: 600px) {{
@@ -297,6 +403,14 @@ def _render_result_panel(result: dict[str, Any], bundle: dict[str, Any]) -> None
         f'<div class="risk-label" style="color: {fg_color}; background-color: {bg_color}; border: 1px solid {fg_color};">{band}</div>',
         '<div class="meta-line">Probabilitas risiko penyakit jantung</div>',
         f'<div class="prob-value">{prob_pct:.1f}%</div>',
+        (
+            '<div class="prob-meter" aria-hidden="true">'
+            '<div class="prob-meter-track">'
+            f'<div class="prob-meter-fill" style="width: {prob_pct:.1f}%; background-color: {fg_color};"></div>'
+            f'<div class="prob-meter-marker" style="left: calc({thr_pct:.1f}% - 1px);"></div>'
+            f'<div class="prob-meter-floor" style="left: calc({floor_pct:.1f}% - 1px);"></div>'
+            "</div></div>"
+        ),
         f'<div class="meta-line">Ambang batas Risiko Tinggi (OOF): >= {thr_pct:.1f}%</div>',
         f'<div class="meta-line">Rentang Perlu Pemantauan: {floor_pct:.1f}% sampai {thr_pct - 0.1:.1f}%</div>',
         f'<div class="meta-line">Model aktif: {bundle["model_name"]}</div>',
@@ -336,8 +450,8 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
 
         r2_left, r2_right = st.columns(2, gap="medium")
         with r2_left:
-            resting_bp = st.number_input(
-                "Tekanan darah istirahat (mm Hg)",
+            bp_systolic = st.number_input(
+                "Tekanan darah sistolik (mm Hg)",
                 min_value=int(NUMERIC_BOUNDS["RestingBP"][0]),
                 max_value=int(NUMERIC_BOUNDS["RestingBP"][1]),
                 value=130,
@@ -345,12 +459,25 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 disabled=st.session_state.get("bp_unknown", False),
                 help="Tekanan darah sistolik saat istirahat dalam mm Hg.",
             )
-            bp_unknown = st.checkbox(
-                "Belum ada data tekanan darah",
-                value=False,
-                key="bp_unknown",
-            )
         with r2_right:
+            bp_diastolic = st.number_input(
+                "Tekanan darah diastolik (mm Hg)",
+                min_value=int(DIASTOLIC_BOUNDS[0]),
+                max_value=int(DIASTOLIC_BOUNDS[1]),
+                value=85,
+                step=1,
+                disabled=st.session_state.get("bp_unknown", False),
+                help="Tekanan darah diastolik saat istirahat dalam mm Hg.",
+           )
+
+        bp_unknown = st.checkbox(
+            "Belum ada data tekanan darah",
+            value=False,
+            key="bp_unknown",
+        )
+        st.caption("Model memakai tekanan darah sistolik; diastolik hanya konteks klinis.")
+        r2b_left, _ = st.columns(2, gap="medium")
+        with r2b_left:
             max_hr = st.number_input(
                 "Detak jantung maksimum (bpm)",
                 min_value=int(NUMERIC_BOUNDS["MaxHR"][0]),
@@ -436,7 +563,7 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 "Age": age,
                 "Sex": SEX_OPTIONS[sex_label],
                 "ChestPainType": CHEST_PAIN_OPTIONS[cp_label],
-                "RestingBP": None if bp_unknown else resting_bp,
+                "RestingBP": None if bp_unknown else bp_systolic,
                 "Cholesterol": None if chol_unknown else cholesterol,
                 "FastingBS": FASTING_BS_OPTIONS[fasting_label],
                 "RestingECG": ECG_OPTIONS[ecg_label],
@@ -446,6 +573,10 @@ def _render_screening_tab(bundle: dict[str, Any]) -> None:
                 "ST_Slope": SLOPE_OPTIONS[slope_label],
             }
             try:
+                validate_blood_pressure(
+                    None if bp_unknown else bp_systolic,
+                    None if bp_unknown else bp_diastolic,
+                )
                 with st.spinner("Menghitung probabilitas risiko..."):
                     result = predict_patient(bundle, payload)
                 st.session_state["last_result"] = result
@@ -486,6 +617,9 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
     meta = bundle["metadata"]
     test_default = bundle["test_metrics"]["default_0_5"]
     test_tuned = bundle["test_metrics"]["tuned_oof"]
+    skipped = meta.get("skipped_models") or []
+    skipped_text = ", ".join(skipped) if skipped else "Tidak ada"
+    trained_at = str(meta.get("trained_at_utc", "-")).replace("T", " ")
 
     st.markdown(
         f"""
@@ -494,6 +628,9 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
             <div class="meta-line" style="margin-top: 0.35rem;">
                 Split data stratified 80:20 tanpa leakage ({meta['train_rows']} data latih, {meta['test_rows']} data uji terkunci, seed {meta['random_state']}).
                 Threshold skrining OOF aktif: {bundle['threshold']:.2f} (target recall minimal {meta['min_recall_target']:.2f}).
+            </div>
+            <div class="meta-line">
+                Dataset: {meta.get('dataset_rows', '-')} baris. Terakhir dilatih (UTC): {trained_at}. Kandidat dilewati: {skipped_text}.
             </div>
         </div>
         """,
@@ -506,6 +643,7 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
             "model": "Model",
             "cv_roc_auc": "CV ROC-AUC",
             "cv_recall_default": "Recall (0.50)",
+            "cv_accuracy_default": "Accuracy (0.50)",
             "cv_f1_default": "F1 (0.50)",
             "oof_threshold": "Threshold OOF",
             "oof_recall_tuned": "Recall (OOF)",
@@ -519,6 +657,8 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
                 "Model",
                 "CV ROC-AUC",
                 "Recall (0.50)",
+                "Accuracy (0.50)",
+                "F1 (0.50)",
                 "Threshold OOF",
                 "Recall (OOF)",
                 "Precision (OOF)",
@@ -527,6 +667,18 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
         ],
         width="stretch",
         hide_index=True,
+        column_config={
+            col: st.column_config.NumberColumn(format="%.4f")
+            for col in (
+                "CV ROC-AUC",
+                "Recall (0.50)",
+                "Accuracy (0.50)",
+                "F1 (0.50)",
+                "Recall (OOF)",
+                "Precision (OOF)",
+                "F1 (OOF)",
+            )
+        },
     )
 
     st.markdown("<div class='section-heading'>Evaluasi Sekali pada Test Set Terkunci (n=184)</div>", unsafe_allow_html=True)
@@ -537,11 +689,14 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
         ]
     ).rename(
         columns={
+            "threshold": "Threshold",
             "accuracy": "Accuracy",
             "precision": "Precision",
             "recall": "Recall",
             "f1": "F1",
             "roc_auc": "ROC-AUC",
+            "tp": "TP",
+            "tn": "TN",
             "fn": "FN (Terlewat)",
             "fp": "FP (Alarm Palsu)",
         }
@@ -550,47 +705,54 @@ def _render_evaluation_tab(bundle: dict[str, Any]) -> None:
         test_df[
             [
                 "Mode Ambang",
+                "Threshold",
                 "Accuracy",
                 "Recall",
                 "Precision",
                 "F1",
                 "ROC-AUC",
+                "TP",
+                "TN",
                 "FN (Terlewat)",
                 "FP (Alarm Palsu)",
             ]
         ],
         width="stretch",
         hide_index=True,
+        column_config={
+            col: st.column_config.NumberColumn(format="%.4f")
+            for col in ("Accuracy", "Recall", "Precision", "F1", "ROC-AUC")
+        },
     )
 
     st.markdown("<div class='section-heading'>Fitur klinis mana yang paling memengaruhi keputusan model?</div>", unsafe_allow_html=True)
-    imp_df = pd.DataFrame(bundle["feature_importance"])
-    imp_df["label"] = imp_df["feature"].map(lambda f: FEATURE_LABELS_ID.get(f, f))
-    imp_df["pct"] = imp_df["importance"] * 100.0
-    imp_df = imp_df.sort_values("pct", ascending=True)
-
-    fig, ax = plt.subplots(figsize=(8.2, 4.4), facecolor="#F7F8F6")
-    ax.set_facecolor("#F7F8F6")
-    bars = ax.barh(imp_df["label"], imp_df["pct"], color="#0F5C63", height=0.62)
-    ax.set_xlabel("Proporsi bobot kepentingan model (%)", color="#1B242B", fontsize=9.5)
-    ax.set_xlim(0, max(imp_df["pct"].max() * 1.18, 5.0))
-    ax.tick_params(axis="both", colors="#1B242B", labelsize=9)
-    for spine in ("top", "right"):
-        ax.spines[spine].set_visible(False)
-    for spine in ("left", "bottom"):
-        ax.spines[spine].set_color("#6B7A85")
-    for bar, val in zip(bars, imp_df["pct"]):
-        ax.text(
-            val + 0.4,
-            bar.get_y() + bar.get_height() / 2,
-            f"{val:.1f}%",
-            va="center",
-            color="#1B242B",
-            fontsize=8.5,
+    tokens = THEME_TOKENS[_theme_name()]
+    imp_rows = [
+        (
+            FEATURE_LABELS_ID.get(item["feature"], item["feature"]),
+            float(item["importance"]) * 100.0,
         )
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+        for item in sorted(
+            bundle["feature_importance"], key=lambda row: float(row["importance"])
+        )
+    ]
+    max_pct = max((pct for _, pct in imp_rows), default=0.0)
+    scale = max_pct * 1.18 if max_pct > 0 else 1.0
+    imp_html_parts = ['<div class="imp-chart">']
+    for label, pct in imp_rows:
+        width_pct = (pct / scale) * 100.0 if scale > 0 else 0.0
+        imp_html_parts.append(
+            '<div class="imp-row">'
+            f"<span>{label}</span>"
+            f'<span class="imp-track"><span class="imp-fill" style="display:block; width: {width_pct:.2f}%;"></span></span>'
+            f'<span class="imp-value">{pct:.1f}%</span>'
+            "</div>"
+        )
+    imp_html_parts.append("</div>")
+    imp_html_parts.append(
+        f'<div class="meta-line" style="color: {tokens["muted"]};">Proporsi bobot kepentingan model (%)</div>'
+    )
+    st.markdown("\n".join(imp_html_parts), unsafe_allow_html=True)
 
 
 def main() -> None:
@@ -608,6 +770,7 @@ def main() -> None:
             <p class="clinical-subtitle">
                 Alat bantu skrining awal berbasis 11 parameter klinis untuk memperkirakan probabilitas
                 risiko penyakit jantung dengan prioritas meminimalkan kasus berisiko yang terlewat.
+                Tema terang atau gelap dapat diganti lewat menu Settings pada pojok kanan atas.
             </p>
         </div>
         """,

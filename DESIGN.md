@@ -22,21 +22,25 @@ Reading this as: clinical heart-disease screening web app for Indonesian clinici
 
 ## Palet Warna (Terverifikasi WCAG AA)
 
-Palet dibatasi pada 1 permukaan netral terang, 1 permukaan sekunder, 1 warna aksen inti, dan warna semantik hanya untuk status risiko nyata (selalu berpasangan dengan label teks).
+Palet dibatasi pada permukaan netral, permukaan sekunder, warna aksen inti, dan warna semantik hanya untuk status risiko nyata (selalu berpasangan dengan label teks). Dua tema tersedia lewat `[theme.light]` dan `[theme.dark]` di `.streamlit/config.toml` dan dipilih pengguna di menu Settings Streamlit; tidak ada toggle tambahan di layar. Token CSS custom mengikuti tema aktif lewat `st.context.theme.type` (`THEME_TOKENS` di `app.py`).
 
-| Peran | Hex | Pasangan Latar | Rasio Kontras | Status WCAG |
-|---|---|---|---|---|
-| Canvas utama | `#F7F8F6` | - | - | Permukaan dasar |
-| Surface sekunder (panel/form) | `#EEF1EE` | - | - | Permukaan sekunder |
-| Teks utama | `#1B242B` | `#F7F8F6` | `14.78:1` | PASS AA/AAA |
-| Teks sekunder / keterangan | `#4B5963` | `#F7F8F6` | `6.78:1` | PASS AA |
-| Teks sekunder di atas surface | `#4B5963` | `#EEF1EE` | `6.34:1` | PASS AA |
-| Aksen inti (Deep Clinical Teal) | `#0F5C63` | `#F7F8F6` | `7.22:1` | PASS AA/AAA |
-| Teks tombol utama | `#FFFFFF` | `#0F5C63` | `7.69:1` | PASS AA/AAA |
-| Semantik: Risiko Tinggi | `#9E1F32` | `#FDF2F4` | `7.12:1` | PASS AA/AAA |
-| Semantik: Perlu Pemantauan | `#8A4B08` | `#FFF8EB` | `6.43:1` | PASS AA |
-| Semantik: Risiko Rendah | `#1B5E3A` | `#EFF8F3` | `7.16:1` | PASS AA/AAA |
-| Border input & kontrol | `#6B7A85` | `#F7F8F6` | `4.15:1` | PASS WCAG 1.4.11 (>= 3:1) |
+| Peran | Hex terang | Hex gelap | Pasangan latar | Rasio terang | Rasio gelap | Status WCAG |
+|---|---|---|---|---|---|---|
+| Canvas utama | `#F7F8F6` | `#11161A` | - | - | - | Permukaan dasar |
+| Surface sekunder (panel/form) | `#EEF1EE` | `#1B2B33` | - | - | - | Permukaan sekunder |
+| Teks utama | `#1B242B` | `#E6EDF2` | canvas | `14.78:1` | `15.40:1` | PASS AA/AAA |
+| Teks sekunder / keterangan | `#4B5963` | `#9FB0BD` | canvas | `6.78:1` | `8.17:1` | PASS AA |
+| Teks sekunder di atas surface | `#4B5963` | `#9FB0BD` | surface | `6.34:1` | `6.54:1` | PASS AA |
+| Aksen inti (Deep Clinical Teal) | `#0F5C63` | `#128091` | canvas (tombol) | `7.22:1` | `4.66:1` dengan teks putih | PASS AA |
+| Aksen teks kecil | `#0F5C63` | `#7DD3C8` | canvas / surface | `7.22:1` | `10.42:1` / `8.35:1` | PASS AA/AAA |
+| Teks tombol utama | `#FFFFFF` | `#FFFFFF` | primary | `7.69:1` | `4.66:1` | PASS AA |
+| Semantik: Risiko Tinggi | `#9E1F32` | `#9E1F32` | `#FDF2F4` (chip lokal) | `7.12:1` | `8.59:1` | PASS AA/AAA |
+| Semantik: Perlu Pemantauan | `#8A4B08` | `#8A4B08` | `#FFF8EB` (chip lokal) | `6.43:1` | `10.81:1` | PASS AA |
+| Semantik: Risiko Rendah | `#1B5E3A` | `#1B5E3A` | `#EFF8F3` (chip lokal) | `7.16:1` | `9.92:1` | PASS AA/AAA |
+| Border input & kontrol | `#6B7A85` | `#6B7A85` | canvas | `4.15:1` | `4.12:1` | PASS WCAG 1.4.11 (>= 3:1) |
+| Border panel | `#C8D1D0` | `#3A4A52` | canvas | `1.46:1` | - | Dekoratif, teks tidak bergantung padanya |
+
+Primary gelap `#128091` hanya dipakai sebagai latar tombol dan isi batang grafik. Teks kecil aksen di tema gelap memakai `#7DD3C8` karena bila memakai `#128091` langsung rasionya hanya sekitar 4:1.
 
 ## Tipografi
 
@@ -76,7 +80,7 @@ Palet dibatasi pada 1 permukaan netral terang, 1 permukaan sekunder, 1 warna aks
 
 | Keputusan | Alasan Satu Baris |
 |---|---|
-| Canvas `#F7F8F6` dan tema terang | Lingkungan pembacaan klinis membutuhkan keterbacaan tinggi di ruang terang tanpa silau putih murni. |
+| Dua tema terang/gelap dengan token permukaan yang sama | Pengguna dapat bekerja di ruang terang maupun redup tanpa kehilangan keterbacaan klinis, dan tema dipilih dari menu Settings Streamlit agar tidak ada kontrol baru di layar. |
 | Aksen tunggal `#0F5C63` | Deep clinical teal memberi karakter medis yang tenang dan memusatkan perhatian hanya pada aksi utama dan motif panel hasil. |
 | Pairing `Grozen Medical` (H1) + `IBM Plex Sans` (body) | Memberi identitas visual instrumen medis yang khas pada judul tanpa mengorbankan keterbacaan satuan dan angka klinis pada isi halaman. |
 | Layout asimetris `[1.15, 0.85]` | Form 11 parameter membutuhkan ruang lebih lega di kiri sementara panel keputusan di kanan cukup padat sebagai fokus tunggal. |

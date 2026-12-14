@@ -6,12 +6,13 @@
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.0%2B-02569B)
 ![Status](https://img.shields.io/badge/status-selesai-brightgreen)
 
-Klasifikasi risiko penyakit jantung dari 11 fitur klinis menggunakan dataset **Heart Failure Prediction** (918 pasien). Proyek membandingkan **6 model baseline** dengan **4 model perluasan** pada split data yang identik, dengan **recall** sebagai metrik utama karena pasien sakit yang terlewat (*false negative*) lebih berisiko daripada alarm palsu.
+Klasifikasi risiko penyakit jantung dari 11 fitur klinis menggunakan dataset **Heart Failure Prediction** (918 pasien). Proyek membandingkan **5 model kandidat** dengan **recall** sebagai metrik utama karena pasien sakit yang terlewat (*false negative*) lebih berisiko daripada alarm palsu. Semua angka di README ini berasal dari `artifacts/metrics_summary.json` hasil `train.py`.
 
-> **Recall tertinggi:** Random Forest — 0.931  
-> **ROC-AUC tertinggi:** XGBoost — 0.951
+> **Model terpilih:** Random Forest, threshold skrining OOF 0.38  
+> **Test set (n = 184) pada ambang 0.50:** Accuracy 0.8913, Recall 0.9314, F1 0.9048, ROC-AUC 0.9273  
+> **Test set pada ambang OOF 0.38:** Recall 0.9412, ROC-AUC 0.9273
 
-Repository ini berisi **kode analisis dan dataset** (`heart.csv`). Laporan tidak disertakan.
+Repository ini berisi **kode analisis, dataset** (`heart.csv`), dan **aplikasi skrining Streamlit**. Laporan tidak disertakan.
 
 ## Daftar Isi
 
@@ -53,7 +54,7 @@ Dataset ini merupakan gabungan 5 dataset UCI Heart Disease (Cleveland, Hungarian
 | `Age` | numerik | Usia pasien (tahun) |
 | `Sex` | kategorik | `M` / `F` |
 | `ChestPainType` | kategorik | `TA`, `ATA`, `NAP`, `ASY` |
-| `RestingBP` | numerik | Tekanan darah istirahat (mm Hg) |
+| `RestingBP` | numerik | Tekanan darah sistolik saat istirahat (mm Hg) |
 | `Cholesterol` | numerik | Kolesterol serum (mm/dl) |
 | `FastingBS` | biner | Gula darah puasa > 120 mg/dl (1 = ya) |
 | `RestingECG` | kategorik | `Normal`, `ST`, `LVH` |
@@ -63,87 +64,80 @@ Dataset ini merupakan gabungan 5 dataset UCI Heart Disease (Cleveland, Hungarian
 | `ST_Slope` | kategorik | `Up`, `Flat`, `Down` |
 | `HeartDisease` | target | 1 = penyakit jantung, 0 = tidak |
 
+**Catatan tekanan darah.** `RestingBP` adalah tekanan darah **sistolik**. Dataset tidak memuat tekanan darah diastolik, jadi aplikasi hanya meminta diastolik sebagai konteks klinis dan tidak memasukkannya ke model. Lihat bagian [Limitasi](#limitasi).
+
 ## Metodologi
 
 ```mermaid
 flowchart TD
-    A[heart.csv<br/>918 x 12] --> B[Data preparation]
+    A[heart.csv<br/>918 x 12] --> B[0 menjadi NaN<br/>stateless]
     B --> C[Split 80:20 stratified<br/>random_state=42]
-    C --> D[6 model baseline]
-    C --> E[4 model perluasan]
-    D --> F[Evaluasi data uji<br/>n=184]
-    E --> F
-    F --> G[Tabel hasil + gambar]
+    C --> D[5 model kandidat<br/>5-fold CV + OOF]
+    D --> E[Model + threshold final<br/>fit pada X_train]
+    E --> F[Evaluasi sekali<br/>test set n=184]
 ```
 
-### 1. Data preparation — `data_preparation.py`
+### 1. Kontrak data — `src/schema.py`
 
-- Nilai `0` pada `RestingBP` (1 baris) dan `Cholesterol` (172 baris) dianggap tidak valid, diubah menjadi `NaN`.
-- Imputasi dengan **median per kelas target** agar distribusi tiap kelas tetap terjaga.
-- Encoding: `Sex` dan `ExerciseAngina` menjadi biner; `ChestPainType`, `RestingECG`, `ST_Slope` one-hot.
-- Scaling lima fitur numerik kontinu (`Age`, `RestingBP`, `Cholesterol`, `MaxHR`, `Oldpeak`) dengan `RobustScaler`, yang lebih tahan outlier daripada `StandardScaler`.
-- Split 80:20 **stratified** → 734 data latih, 184 data uji, proporsi kelas terjaga.
+- Definisi 11 fitur mentah, kategori valid, dan rentang klinis menjadi satu sumber kebenaran untuk training dan inference.
+- Nilai `0` pada `RestingBP` (1 baris) dan `Cholesterol` (172 baris) dianggap tidak valid secara fisiologis, diubah menjadi `NaN`. Transformasi ini *stateless* (tidak belajar dari data lain), jadi aman dijalankan sebelum split.
 
-### 2. Model baseline — `modeling.py`
+### 2. Pipeline bebas leakage — `src/pipeline.py`
 
-Logistic Regression, KNN, SVM RBF, Decision Tree, Random Forest, dan HistGradientBoosting. Setiap model dievaluasi dengan **5-fold stratified cross-validation** pada data latih, lalu diuji sekali pada data uji.
+Seluruh transformasi *stateful* hanya di-fit pada data latih di dalam `sklearn.pipeline.Pipeline`:
 
-### 3. Model perluasan — `riset_model.py`
+- Imputasi median untuk fitur numerik dan modus untuk fitur kategorik dan biner, **tanpa memakai kolom target**.
+- `RobustScaler` pada lima fitur numerik kontinu (`Age`, `RestingBP`, `Cholesterol`, `MaxHR`, `Oldpeak`).
+- One-hot encoding untuk `ChestPainType`, `RestingECG`, dan `ST_Slope` dengan `handle_unknown="ignore"`.
+- Split 80:20 **stratified**, `random_state=42` → 734 data latih, 184 data uji.
 
-XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehingga perbandingan adil.
+### 3. Seleksi model dan threshold — `train.py`
+
+Lima kandidat (RandomForest, HistGradientBoosting, LogisticRegression, XGBoost, LightGBM) dievaluasi dengan 5-fold stratified cross-validation pada data latih saja. Pemenang dipilih dari ROC-AUC CV tertinggi. Threshold skrining dipilih dari probabilitas *out-of-fold* dengan syarat recall >= 0.90 dan F1 tertinggi. Test set terkunci dan hanya dievaluasi satu kali pada pipeline final.
+
+Script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) diarsipkan di [`legacy/`](legacy/README.md). Skrip tersebut mengimputasi dengan median per kelas target sehingga membocorkan label, dan angkanya tidak lagi dipakai.
 
 ## Hasil
 
-### Model baseline (data uji, n = 184)
+### Leaderboard 5-fold cross-validation (data latih, n = 734)
 
-| Model | Accuracy | Recall | F1 | ROC-AUC |
-|---|---:|---:|---:|---:|
-| **RandomForest** | **0.908** | **0.931** | **0.918** | 0.938 |
-| LogisticRegression | 0.897 | 0.912 | 0.907 | 0.934 |
-| HistGradientBoosting | 0.886 | 0.892 | 0.897 | 0.938 |
-| SVM_RBF | 0.870 | 0.882 | 0.882 | 0.940 |
-| KNN | 0.864 | 0.863 | 0.876 | 0.933 |
-| DecisionTree | 0.793 | 0.784 | 0.808 | 0.808 |
+| Model | CV ROC-AUC | Recall (0.50) | Accuracy (0.50) | Threshold OOF | Recall (OOF) | Precision (OOF) | F1 (OOF) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **RandomForest** | **0.9275** | 0.8892 | 0.8501 | **0.38** | **0.9483** | 0.8226 | 0.8810 |
+| XGBoost | 0.9248 | 0.8768 | 0.8610 | 0.31 | 0.9409 | 0.8414 | 0.8884 |
+| LightGBM | 0.9239 | 0.8916 | 0.8651 | 0.38 | 0.9286 | 0.8510 | 0.8881 |
+| HistGradientBoosting | 0.9219 | 0.9015 | 0.8733 | 0.36 | 0.9310 | 0.8475 | 0.8873 |
+| LogisticRegression | 0.9186 | 0.8670 | 0.8474 | 0.31 | 0.9458 | 0.8136 | 0.8747 |
 
-### Model perluasan (data uji, n = 184)
+### Evaluasi test set terkunci (n = 184) — RandomForest
 
-| Model | Accuracy | Recall | F1 | ROC-AUC |
-|---|---:|---:|---:|---:|
-| **XGBoost** | 0.908 | 0.912 | 0.916 | **0.951** |
-| AdaBoost | 0.908 | 0.902 | 0.915 | 0.946 |
-| LightGBM | 0.886 | 0.902 | 0.898 | 0.941 |
-| MLP | 0.864 | 0.912 | 0.882 | 0.940 |
+| Mode ambang | Accuracy | Precision | Recall | F1 | ROC-AUC | FN | FP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Default (0.50) | 0.8913 | 0.8796 | 0.9314 | 0.9048 | 0.9273 | 7 | 13 |
+| Skrining OOF (0.38) | 0.8641 | 0.8348 | 0.9412 | 0.8848 | 0.9273 | 6 | 19 |
 
 **Interpretasi**
 
-- **Random Forest** menangkap 95 dari 102 pasien sakit (recall 0.931), dengan 7 *false negative* dan 10 *false positive*.
-- **XGBoost** memberi ranking probabilitas terbaik (AUC 0.951), tetapi recall sedikit lebih rendah (0.912; 9 *false negative*, 8 *false positive*).
-- Jika tujuan utama adalah skrining awal dan meminimalkan kasus terlewat, Random Forest lebih tepat. Jika diperlukan probabilitas yang lebih terkalibrasi untuk ambang batas fleksibel, XGBoost lebih kuat.
-- Fitur paling berpengaruh pada Random Forest: `ST_Slope_Up`, `ST_Slope_Flat`, `ChestPainType_ASY`, `Oldpeak`, dan `MaxHR`.
-
-### Visualisasi
-
-**Kurva ROC model baseline.** Semakin dekat ke sudut kiri atas, semakin baik. Random Forest dan XGBoost konsisten berada di area teratas.
-
-<img src="assets/roc_baseline.png" alt="Kurva ROC seluruh model baseline pada data uji" width="720">
-
-**Feature importance Random Forest.** `ST_Slope`, `ChestPainType_ASY`, `Oldpeak`, dan `MaxHR` mendominasi keputusan model.
-
-<img src="assets/feature_importance.png" alt="Top-10 feature importance Random Forest" width="720">
-
-**Recall baseline vs model perluasan.** Biru = baseline terbaik, merah = model perluasan. Random Forest tetap unggul tipis atas XGBoost, keduanya di atas 0.90.
-
-<img src="assets/recall_comparison.png" alt="Perbandingan recall baseline dan model perluasan" width="720">
+- **Random Forest** menangkap 95 dari 102 pasien sakit pada ambang default 0.50 (recall 0.9314), dengan 7 *false negative* dan 13 *false positive*. Pada ambang skrining OOF 0.38, recall naik menjadi 0.9412 (96 dari 102) dengan 6 *false negative* sebagai harga dari 19 *false positive*.
+- Selisih ROC-AUC CV antara RandomForest (0.9275) dan XGBoost (0.9248) kecil; keunggulan RandomForest berada pada recall OOF tertinggi (0.9483) di kelompok kandidat ini.
+- Fitur paling berpengaruh pada RandomForest: `ST_Slope` (0.3086), `ChestPainType` (0.1420), `ExerciseAngina` (0.1190), `Oldpeak` (0.0846), dan `MaxHR` (0.0812).
 
 ## Struktur Repository
 
 ```
 .
-├── assets/                # Gambar hasil untuk README
+├── src/
+│   ├── schema.py          # Kontrak fitur, rentang validasi, aturan 0 -> NaN
+│   ├── pipeline.py        # Preprocessing bebas leakage, CV, threshold OOF
+│   └── inference.py       # Pemuatan bundle dan klasifikasi risiko
+├── tests/                 # Pengujian skema, pipeline, inferensi, aplikasi
+├── artifacts/
+│   ├── metrics_summary.json   # Metrik resmi hasil train.py
+│   └── model_bundle.joblib    # Dibuat oleh train.py (tidak di-commit)
+├── app.py                 # Aplikasi Streamlit skrining risiko
+├── train.py               # Training offline bebas leakage
 ├── heart.csv              # Dataset mentah (918 x 12)
-├── data_preparation.py    # Imputasi, encoding, scaling, split
-├── modeling.py            # 6 model baseline + evaluasi + gambar
-├── riset_model.py         # 4 model perluasan + evaluasi + gambar
+├── legacy/                # Arsip skrip lama (membocorkan label), jangan dipakai
 ├── requirements.txt
 ├── LICENSE                # Lisensi MIT untuk kode
 ├── DATASET_LICENSE.md     # Atribusi dataset (ODbL 1.0)
@@ -156,8 +150,8 @@ XGBoost, LightGBM, MLP, dan AdaBoost dilatih pada split yang sama persis, sehing
 Prasyarat: Python 3.10+. Dataset `heart.csv` sudah tersedia di repository.
 
 ```bash
-git clone https://github.com/Ribersa/HEART-FAILURE-PREDICTION.git
-cd HEART-FAILURE-PREDICTION
+git clone https://github.com/Ribersa/HEART-FAILURE-PREDICTION_K3.git
+cd HEART-FAILURE-PREDICTION_K3
 
 python -m venv .venv
 # Windows
@@ -170,48 +164,41 @@ pip install -r requirements.txt
 
 ## Menjalankan Pipeline
 
-Jalankan berurutan dari root repository:
+Jalankan dari root repository:
 
 ```bash
-python data_preparation.py
-python modeling.py
-python riset_model.py
+python train.py            # latih model, tulis artifacts/
+streamlit run app.py       # aplikasi skrining dua tab
+python -m pytest -q        # pengujian otomatis
 ```
 
-`modeling.py` harus selesai sebelum `riset_model.py` karena skrip kedua memakai `tabel_perbandingan_model.csv` untuk grafik perbandingan recall.
+`train.py` harus dijalankan sekali sebelum `app.py` agar
+`artifacts/model_bundle.joblib` tersedia. Jika xgboost atau lightgbm tidak
+terinstal, kandidat tersebut dilewati dan dicatat pada `skipped_models`
+di `artifacts/metrics_summary.json`.
 
 ## Output
 
 | File | Isi |
 |---|---|
-| `heart_cleaned.csv` | Data setelah imputasi, sebelum encoding (mudah dibaca) |
-| `heart_prepared.csv` | Data siap modeling (encoded + scaled) |
-| `X_train.csv`, `X_test.csv` | Fitur data latih dan uji |
-| `y_train.csv`, `y_test.csv` | Target data latih dan uji |
-| `ringkasan_data_preparation.txt` | Ringkasan tahap persiapan |
-| `tabel_perbandingan_model.csv` | Metrik 6 model baseline |
-| `feature_importance_rf.csv` | Feature importance Random Forest |
-| `bab4_roc.png` | Kurva ROC seluruh model baseline |
-| `bab4_cm_best.png` | Confusion matrix model baseline terbaik |
-| `bab4_importance.png` | Top-10 feature importance |
-| `03_Gambar/riset_roc.png` | Kurva ROC 4 model perluasan |
-| `03_Gambar/riset_recall_vs_baseline.png` | Recall baseline vs model perluasan |
-| `04_Hasil_Tabel/tabel_riset_model.csv` | Metrik 4 model perluasan |
+| `artifacts/model_bundle.joblib` | Pipeline final, threshold OOF, metrik test, leaderboard CV, kepentingan fitur, median latih |
+| `artifacts/metrics_summary.json` | Ringkasan bundle yang sama dalam format JSON, sumber angka README dan aplikasi |
 
 ## Limitasi
 
-- `RobustScaler` di-fit pada seluruh data sebelum split. Untuk data tabular ini dampaknya kecil, tetapi versi produksi sebaiknya fit scaler hanya pada data latih.
+- **Tekanan darah diastolik belum menjadi fitur model.** `heart.csv` hanya memuat `RestingBP` (sistolik); aplikasi menerima sistolik dan diastolik, tetapi hanya sistolik yang masuk model. Untuk menjadikan diastolik fitur, proyek membutuhkan dataset yang memuat kolom diastolik asli. Tindak lanjut yang disarankan: buka issue GitHub berjudul "Tambah fitur tekanan darah diastolik: data latih belum memuat DBP" dan hubungi **Makoto_TU** untuk memastikan apakah kelompok memiliki data diastolik asli. Tanpa data tersebut, nilai diastolik tidak boleh dibuat sintetis hanya dari `RestingBP`.
 - Dataset kecil (918 baris) dan hanya memakai satu split 80:20; hasil bisa bergeser pada populasi atau rumah sakit lain.
 - Hyperparameter belum dioptimasi menyeluruh dan probabilitas belum dikalibrasi.
-- Belum ada model tersimpan (`.pkl`/`.joblib`) atau API inferensi; repository fokus pada eksperimen dan evaluasi.
+- Kelima kandidat dipilih dengan cross-validation pada data latih; test set dipakai sekali sehingga selisih kecil antar model (misalnya ROC-AUC CV 0.9275 vs 0.9248) tidak boleh dibaca sebagai keunggulan yang pasti.
 
 ## Teknologi
 
 - **Python 3.10+**
 - **pandas**, **NumPy** — manipulasi data
-- **scikit-learn** — preprocessing, model baseline, cross-validation, metrik
+- **scikit-learn** — preprocessing, model kandidat, cross-validation, metrik
 - **XGBoost**, **LightGBM** — gradient boosting
-- **Matplotlib** — visualisasi
+- **Streamlit** — aplikasi skrining
+- **Matplotlib** — visualisasi pada tab evaluasi
 
 ## Lisensi
 

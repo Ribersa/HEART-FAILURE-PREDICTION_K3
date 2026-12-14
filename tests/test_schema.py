@@ -5,6 +5,7 @@ import pytest
 from src.schema import (
     RAW_FEATURES,
     replace_invalid_zeros,
+    validate_blood_pressure,
     validate_patient_input,
 )
 
@@ -90,3 +91,41 @@ def test_validate_patient_input_rejects_missing_required_key() -> None:
     del record["MaxHR"]
     with pytest.raises(ValueError, match="MaxHR"):
         validate_patient_input(record)
+
+
+def test_validate_blood_pressure_accepts_valid_pair() -> None:
+    validate_blood_pressure(130, 85)
+
+
+def test_validate_blood_pressure_accepts_both_empty() -> None:
+    validate_blood_pressure(None, None)
+
+
+def test_validate_blood_pressure_rejects_partial_pair() -> None:
+    with pytest.raises(ValueError, match="Diastolik"):
+        validate_blood_pressure(130, None)
+    with pytest.raises(ValueError, match="Sistolik"):
+        validate_blood_pressure(None, 85)
+
+
+def test_validate_blood_pressure_rejects_systolic_not_above_diastolic() -> None:
+    with pytest.raises(ValueError, match="Sistolik"):
+        validate_blood_pressure(85, 110)
+    with pytest.raises(ValueError, match="Sistolik"):
+        validate_blood_pressure(90, 90)
+
+
+@pytest.mark.parametrize(
+    ("systolic", "diastolic", "field"),
+    [
+        (59, 40, "Sistolik"),
+        (251, 90, "Sistolik"),
+        (130, 39, "Diastolik"),
+        (130, 141, "Diastolik"),
+    ],
+)
+def test_validate_blood_pressure_rejects_out_of_range(
+    systolic: float, diastolic: float, field: str
+) -> None:
+    with pytest.raises(ValueError, match=field):
+        validate_blood_pressure(systolic, diastolic)

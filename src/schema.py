@@ -52,6 +52,51 @@ NUMERIC_BOUNDS: dict[str, tuple[float, float]] = {
     "MaxHR": (50.0, 230.0),
     "Oldpeak": (-3.0, 7.0),
 }
+DIASTOLIC_BOUNDS: tuple[float, float] = (40.0, 140.0)
+
+
+def validate_blood_pressure(
+    systolic: float | None,
+    diastolic: float | None,
+) -> None:
+    """Validate the systolic/diastolic pair collected by the UI.
+
+    ``RestingBP`` in the training data is systolic blood pressure; the
+    diastolic component exists only at input time and never reaches the
+    model. Both values must be present together or both absent.
+    """
+    low_s, high_s = NUMERIC_BOUNDS["RestingBP"]
+    low_d, high_d = DIASTOLIC_BOUNDS
+    if systolic is None and diastolic is None:
+        return
+    if systolic is None:
+        raise ValueError(
+            "Tekanan darah Sistolik harus diisi bila Diastolik terisi."
+        )
+    if diastolic is None:
+        raise ValueError(
+            "Tekanan darah Diastolik harus diisi bila Sistolik terisi."
+        )
+    if isinstance(systolic, bool) or not isinstance(
+        systolic, (int, float, np.number)
+    ):
+        raise ValueError("Tekanan darah Sistolik harus berupa angka.")
+    if isinstance(diastolic, bool) or not isinstance(
+        diastolic, (int, float, np.number)
+    ):
+        raise ValueError("Tekanan darah Diastolik harus berupa angka.")
+    if not (low_s <= float(systolic) <= high_s):
+        raise ValueError(
+            f"Tekanan darah Sistolik harus berada di rentang {low_s:g} sampai {high_s:g}."
+        )
+    if not (low_d <= float(diastolic) <= high_d):
+        raise ValueError(
+            f"Tekanan darah Diastolik harus berada di rentang {low_d:g} sampai {high_d:g}."
+        )
+    if float(systolic) <= float(diastolic):
+        raise ValueError(
+            "Tekanan darah Sistolik harus lebih besar dari diastolik."
+        )
 
 
 def replace_invalid_zeros(df: pd.DataFrame) -> pd.DataFrame:
