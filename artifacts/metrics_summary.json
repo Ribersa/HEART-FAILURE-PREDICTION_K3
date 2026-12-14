@@ -41,14 +41,14 @@
     },
     {
       "model": "XGBoost",
-      "cv_roc_auc": 0.9248,
-      "cv_recall_default": 0.8768,
-      "cv_f1_default": 0.8747,
-      "cv_accuracy_default": 0.861,
-      "oof_threshold": 0.31,
+      "cv_roc_auc": 0.9244,
+      "cv_recall_default": 0.8621,
+      "cv_f1_default": 0.8696,
+      "cv_accuracy_default": 0.8569,
+      "oof_threshold": 0.32,
       "oof_recall_tuned": 0.9409,
-      "oof_precision_tuned": 0.8414,
-      "oof_f1_tuned": 0.8884
+      "oof_precision_tuned": 0.8489,
+      "oof_f1_tuned": 0.8925
     },
     {
       "model": "LightGBM",
@@ -135,7 +135,7 @@
     "Cholesterol": 238.0
   },
   "metadata": {
-    "trained_at_utc": "2026-12-14T07:05:54+00:00",
+    "trained_at_utc": "2026-12-14T08:38:39+00:00",
     "dataset_rows": 918,
     "train_rows": 734,
     "test_rows": 184,

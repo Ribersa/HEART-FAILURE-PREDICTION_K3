@@ -104,7 +104,7 @@ Script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) 
 | Model | CV ROC-AUC | Recall (0.50) | Accuracy (0.50) | Threshold OOF | Recall (OOF) | Precision (OOF) | F1 (OOF) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **RandomForest** | **0.9275** | 0.8892 | 0.8501 | **0.38** | **0.9483** | 0.8226 | 0.8810 |
-| XGBoost | 0.9248 | 0.8768 | 0.8610 | 0.31 | 0.9409 | 0.8414 | 0.8884 |
+| XGBoost | 0.9244 | 0.8621 | 0.8569 | 0.32 | 0.9409 | 0.8489 | 0.8925 |
 | LightGBM | 0.9239 | 0.8916 | 0.8651 | 0.38 | 0.9286 | 0.8510 | 0.8881 |
 | HistGradientBoosting | 0.9219 | 0.9015 | 0.8733 | 0.36 | 0.9310 | 0.8475 | 0.8873 |
 | LogisticRegression | 0.9186 | 0.8670 | 0.8474 | 0.31 | 0.9458 | 0.8136 | 0.8747 |
@@ -119,7 +119,7 @@ Script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) 
 **Interpretasi**
 
 - **Random Forest** menangkap 95 dari 102 pasien sakit pada ambang default 0.50 (recall 0.9314), dengan 7 *false negative* dan 13 *false positive*. Pada ambang skrining OOF 0.38, recall naik menjadi 0.9412 (96 dari 102) dengan 6 *false negative* sebagai harga dari 19 *false positive*.
-- Selisih ROC-AUC CV antara RandomForest (0.9275) dan XGBoost (0.9248) kecil; keunggulan RandomForest berada pada recall OOF tertinggi (0.9483) di kelompok kandidat ini.
+- Selisih ROC-AUC CV antara RandomForest (0.9275) dan XGBoost (0.9244) kecil; keunggulan RandomForest berada pada recall OOF tertinggi (0.9483) di kelompok kandidat ini.
 - Fitur paling berpengaruh pada RandomForest: `ST_Slope` (0.3086), `ChestPainType` (0.1420), `ExerciseAngina` (0.1190), `Oldpeak` (0.0846), dan `MaxHR` (0.0812).
 
 ## Struktur Repository
@@ -139,6 +139,8 @@ Script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) 
 ├── heart.csv              # Dataset mentah (918 x 12)
 ├── legacy/                # Arsip skrip lama (membocorkan label), jangan dipakai
 ├── requirements.txt
+├── pyproject.toml         # Konfigurasi pytest (testpaths, pythonpath)
+├── .github/workflows/ci.yml   # CI: install, train, test
 ├── LICENSE                # Lisensi MIT untuk kode
 ├── DATASET_LICENSE.md     # Atribusi dataset (ODbL 1.0)
 ├── .gitignore
@@ -189,7 +191,7 @@ di `artifacts/metrics_summary.json`.
 - **Tekanan darah diastolik belum menjadi fitur model.** `heart.csv` hanya memuat `RestingBP` (sistolik); aplikasi menerima sistolik dan diastolik, tetapi hanya sistolik yang masuk model. Untuk menjadikan diastolik fitur, proyek membutuhkan dataset yang memuat kolom diastolik asli. Tindak lanjut yang disarankan: buka issue GitHub berjudul "Tambah fitur tekanan darah diastolik: data latih belum memuat DBP" dan hubungi **Makoto_TU** untuk memastikan apakah kelompok memiliki data diastolik asli. Tanpa data tersebut, nilai diastolik tidak boleh dibuat sintetis hanya dari `RestingBP`.
 - Dataset kecil (918 baris) dan hanya memakai satu split 80:20; hasil bisa bergeser pada populasi atau rumah sakit lain.
 - Hyperparameter belum dioptimasi menyeluruh dan probabilitas belum dikalibrasi.
-- Kelima kandidat dipilih dengan cross-validation pada data latih; test set dipakai sekali sehingga selisih kecil antar model (misalnya ROC-AUC CV 0.9275 vs 0.9248) tidak boleh dibaca sebagai keunggulan yang pasti.
+- Kelima kandidat dipilih dengan cross-validation pada data latih; test set dipakai sekali sehingga selisih kecil antar model (misalnya ROC-AUC CV 0.9275 vs 0.9244) tidak boleh dibaca sebagai keunggulan yang pasti.
 
 ## Teknologi
 
