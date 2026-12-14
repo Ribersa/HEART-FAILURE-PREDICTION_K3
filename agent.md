@@ -19,7 +19,7 @@ Setiap keputusan teknis dan analitis harus dapat dibuktikan secara logis dan emp
 2. **Evaluasi Jujur & Deterministik**: gunakan `random_state=42` untuk split dan cross-validation. `X_test` terkunci dan hanya dievaluasi satu kali pada model dan threshold final.
 3. **Kontrak & Validasi Batas Input**: validasi tipe data, kelengkapan kolom, kategori yang diizinkan, dan rentang nilai klinis sebelum data masuk ke model. Kegagalan validasi harus menghasilkan pesan error eksplisit, bukan nilai diam-diam.
 4. **Kejujuran Fakta**: jangan memalsukan metrik, klaim medis, atau data sampel. Setiap angka performa di UI dan dokumentasi harus berasal langsung dari artefak hasil training.
-5. **Pelestarian Arsip Riset**: script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) dibiarkan utuh di root repository sebagai arsip dan tidak dimodifikasi kecuali diminta secara eksplisit.
+5. **Pelestarian Arsip Riset**: script eksperimen lama (`data_preparation.py`, `modeling.py`, `riset_model.py`) dipindahkan ke `legacy/` sebagai arsip dan tidak boleh dipakai untuk hasil. Script tersebut mengandung target leakage (median imputasi per kelas `HeartDisease`). Sumber angka resmi hanya `train.py` dan `artifacts/metrics_summary.json`.
 
 ## 3. Protokol Klarifikasi Pendekatan dan Asumsi
 

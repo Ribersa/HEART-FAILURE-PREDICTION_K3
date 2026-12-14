@@ -190,9 +190,7 @@ Lima fitur teratas pada model aktif:
 ├── heart.csv                      # Dataset mentah 918 x 12
 ├── requirements.txt
 ├── .streamlit/config.toml         # Tema klinis terang
-├── data_preparation.py            # Arsip pipeline awal
-├── modeling.py                    # Arsip pipeline awal
-├── riset_model.py                 # Arsip pipeline awal
+├── legacy/                        # Arsip pipeline lama (target leakage, jangan dipakai)
 ├── agent.md, DESIGN.md, plan.md   # Dokumen kerja pengembangan
 ├── LICENSE                        # MIT untuk kode
 ├── DATASET_LICENSE.md             # Atribusi dataset (ODbL 1.0)
@@ -257,7 +255,9 @@ Test mencakup validasi skema, jaminan tanpa leakage, pemilihan threshold, klasif
 
 ## Arsip Riset
 
-`data_preparation.py`, `modeling.py`, dan `riset_model.py` adalah eksperimen awal yang dipertahankan untuk riwayat. Pipeline tersebut melakukan scaling sebelum split dan mengevaluasi 6+4 model secara terpisah; angkanya **tidak dipakai** oleh aplikasi.
+`legacy/data_preparation.py`, `legacy/modeling.py`, dan `legacy/riset_model.py` adalah eksperimen awal yang dipertahankan untuk riwayat. Pipeline tersebut melakukan scaling sebelum split dan, yang lebih penting, **mengimputasi `RestingBP`/`Cholesterol` dengan median per kelas target** sehingga mengandung target leakage. Angkanya **tidak valid** dan tidak dipakai di aplikasi, README, laporan, atau poster.
+
+Sumber angka resmi: `train.py` → `artifacts/metrics_summary.json`. Detail peringatan: [`legacy/README.md`](legacy/README.md).
 
 Gambar `assets/roc_baseline.png` dan `assets/recall_comparison.png` juga berasal dari eksperimen awal. Untuk angka terbaru, gunakan `artifacts/metrics_summary.json` atau tab **Evaluasi Model** di aplikasi.
 
